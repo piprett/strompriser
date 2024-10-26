@@ -1,14 +1,22 @@
+pub mod energiledd;
 pub mod nordpool;
 pub mod utils;
+
 use chrono::{DateTime, Utc};
 use dotenvy::dotenv;
+use energiledd::Energiledd;
 use nordpool::NordpoolPriceSource;
 use serde::Serialize;
+use tracing::{info, warn};
 
 #[tokio::main]
 async fn main() {
     let _ = dotenv();
+    tracing_subscriber::fmt::init();
+    info!("Strompriser");
+
     let prices = fetch_prices().await;
+    println!("{prices:#?}");
 }
 
 #[derive(Debug, Serialize)]
@@ -26,32 +34,93 @@ struct MqttPricesOutput {
     pub prices: Vec<f64>,
 }
 
-/// Fetches prices from Nordpool, and fills with Entso-e if needed.
+/// Fetches prices from the price sources.
 /// In the case of both datasources missing an hour, take the average between previous and next filled hour.
+/// If unable to get data, return None.
 async fn fetch_prices() -> Option<MqttPricesOutput> {
     let price_sources = vec![NordpoolPriceSource {
         area_code: "NO2".into(),
     }];
 
-    let (start, end) = utils::get_dates();
+    info!(
+        "Loaded {} price sources: {price_sources:#?}",
+        &price_sources.len()
+    );
 
-    for price_source in price_sources {
-        price_source.fetch_24hr_prices(start).await;
+    let (today_date, tomorrow_date) = utils::get_dates();
+    let mut prices = vec![];
+
+    for (day_index, day) in vec![today_date, tomorrow_date].iter().enumerate() {
+        for price_source in &price_sources {
+            let day = match price_source.fetch_24hr_prices(*day).await {
+                Ok(today) => today,
+                Err(err) => {
+                    warn!("Nordpool failed with error: {err}. Continuing with next price source");
+                    continue;
+                }
+            };
+
+            for datapoint in day {
+                // todo: check is index matches datapoint.hour
+                let hour_index = datapoint.hour_index as usize + 24 * day_index;
+
+                match datapoint.price_nok {
+                    None => warn!("Missing hour {} on day {}", datapoint.hour_index, day_index),
+                    Some(price) => match prices.get(hour_index) {
+                        None => {
+                            prices.insert(
+                                hour_index,
+                                utils::round_to_decimals(
+                                    price * 1.25
+                                        + Energiledd::from_time(DateTime::from(
+                                            datapoint.start_time,
+                                        ))
+                                        .get_price(),
+                                    3,
+                                ),
+                            );
+                        }
+                        Some(old_price) => {
+                            if *old_price != price {
+                                warn!("Found price which didn't match with previous price sources at hour {}. Using old price", datapoint.hour_index);
+                            }
+                        }
+                    },
+                };
+            }
+
+            if prices.len() == 48 {
+                break;
+            }
+        }
     }
 
-    None
-    // let nordpool_data = nordpool::fetch_nordpool_day_ahead().await;
+    // todo: average out missing hours
+    // todo: return none if missing >= 2 consecutive hours
+    // todo: energiledd
+
+    Some(MqttPricesOutput {
+        day1: utils::datetime_to_yyyy_mm_dd(today_date),
+        day2: utils::datetime_to_yyyy_mm_dd(tomorrow_date),
+        prices,
+    })
 }
 
 #[derive(Debug)]
 pub struct HourPriceOutput {
-    hour: u32,
-    price_nok: Option<f64>,
+    pub hour_index: u32,
+    pub start_time: DateTime<Utc>,
+    pub price_nok: Option<f64>,
 }
 
 pub trait PriceSource {
-    async fn fetch_24hr_prices(
-        self,
+    /// Fetches prices for starting hour + 24 hours.
+    /// Should return an error if an unrecoverable error occoured.
+    /// An error should not be return if hour(s) are missing, instead use Option::None.
+    fn fetch_24hr_prices(
+        &self,
         start: DateTime<Utc>,
-    ) -> Result<Vec<HourPriceOutput>, Box<dyn std::error::Error + Send + Sync>>;
+    ) -> impl std::future::Future<
+        Output = Result<Vec<HourPriceOutput>, Box<dyn std::error::Error + Send + Sync>>,
+    > + Send;
 }

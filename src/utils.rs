@@ -11,11 +11,15 @@ pub fn get_dates() -> (DateTime<Utc>, DateTime<Utc>) {
     )
 }
 
+pub fn round_to_decimals(float: f64, decimals: i32) -> f64 {
+    let power = 10f64.powi(decimals);
+    (float * power).round() / power
+}
+
 #[cfg(test)]
 mod tests {
-    use chrono::{Datelike, TimeZone};
-
     use super::*;
+    use chrono::{Datelike, TimeZone};
 
     #[test]
     fn test_yyyy_mm_dd() {
@@ -32,5 +36,12 @@ mod tests {
 
         assert_eq!(now.day(), dates.0.day());
         assert_eq!(now.day() + 1, dates.1.day())
+    }
+
+    #[test]
+    fn test_round_to_decimals() {
+        assert_eq!(round_to_decimals(10.0, 2), 10.0);
+        assert_eq!(round_to_decimals(12.2, 12), 12.2);
+        assert_eq!(round_to_decimals(12.0005, 3), 12.001);
     }
 }
