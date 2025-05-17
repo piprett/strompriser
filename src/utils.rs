@@ -19,29 +19,31 @@ pub fn round_to_decimals(float: f64, decimals: i32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+	use googletest::prelude::*;
     use chrono::{Datelike, TimeZone};
 
-    #[test]
+    #[gtest]
     fn test_yyyy_mm_dd() {
-        assert_eq!(
+        expect_that!(
             datetime_to_yyyy_mm_dd(Utc.with_ymd_and_hms(2024, 10, 25, 21, 58, 11).unwrap()),
-            "2024-10-25"
+            eq("2024-10-25")
         );
     }
 
-    #[test]
+    #[gtest]
     fn test_get_dates() {
         let dates = get_dates();
         let now = Utc::now();
 
-        assert_eq!(now.day(), dates.0.day());
-        assert_eq!(now.day() + 1, dates.1.day())
+        expect_that!(now.day(), eq(dates.0.day()));
+        expect_that!(now.day() + 1, eq(dates.1.day()))
     }
 
-    #[test]
+    #[gtest]
     fn test_round_to_decimals() {
-        assert_eq!(round_to_decimals(10.0, 2), 10.0);
-        assert_eq!(round_to_decimals(12.2, 12), 12.2);
-        assert_eq!(round_to_decimals(12.0005, 3), 12.001);
+        expect_that!(round_to_decimals(10.0, 2), eq(10.0));
+        expect_that!(round_to_decimals(12.2, 12), eq(12.2));
+        expect_that!(round_to_decimals(12.0005, 3), eq(12.001));
+        expect_that!(round_to_decimals(-2.0, 0), eq(-2.0));
     }
 }
