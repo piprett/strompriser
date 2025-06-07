@@ -8,8 +8,8 @@ pub enum Energiledd {
 impl Energiledd {
     pub fn get_price(self) -> f64 {
         match self {
-            Energiledd::Dag => 0.5926,
-            Energiledd::Natt => 0.5126,
+            Energiledd::Dag => 0.5755,
+            Energiledd::Natt => 0.4255,
         }
     }
 
