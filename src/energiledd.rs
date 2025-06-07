@@ -13,7 +13,7 @@ impl Energiledd {
         }
     }
 
-    pub fn from_time(time: DateTime<Local>) -> Self {
+    pub fn from_datetime(time: DateTime<Local>) -> Self {
         match time.weekday() {
             chrono::Weekday::Sat | chrono::Weekday::Sun => Energiledd::Natt,
             _ => {

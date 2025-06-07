@@ -103,7 +103,7 @@ async fn fetch_prices(area: String) -> Option<MqttPricesOutput> {
                                 hour_index,
                                 utils::round_to_decimals(
                                     price * 1.25
-                                        + Energiledd::from_time(DateTime::from(
+                                        + Energiledd::from_datetime(DateTime::from(
                                             datapoint.start_time,
                                         ))
                                         .get_price(),
