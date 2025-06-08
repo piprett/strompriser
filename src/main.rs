@@ -3,12 +3,13 @@ pub mod energiledd;
 pub mod sources;
 pub mod utils;
 
+use crate::sources::PriceSource;
 use chrono::{DateTime, Utc};
 use dotenvy::dotenv;
 use energiledd::Energiledd;
-use sources::nordpool::NordpoolPriceSource;
 use rumqttc::{MqttOptions, QoS};
 use serde::Serialize;
+use sources::nordpool::NordpoolPriceSource;
 use std::time::Duration;
 use tokio::time;
 use tracing::{info, warn};
@@ -113,7 +114,10 @@ async fn fetch_prices(area: String) -> Option<MqttPricesOutput> {
                         }
                         Some(old_price) => {
                             if *old_price != price {
-                                warn!("Found price which didn't match with previous price sources at hour {}. Using old price", datapoint.hour_index);
+                                warn!(
+                                    "Found price which didn't match with previous price sources at hour {}. Using old price",
+                                    datapoint.hour_index
+                                );
                             }
                         }
                     },
@@ -134,23 +138,4 @@ async fn fetch_prices(area: String) -> Option<MqttPricesOutput> {
         day2: utils::datetime_to_yyyy_mm_dd(tomorrow_date),
         prices,
     })
-}
-
-#[derive(Debug)]
-pub struct HourPriceOutput {
-    pub hour_index: u32,
-    pub start_time: DateTime<Utc>,
-    pub price_nok: Option<f64>,
-}
-
-pub trait PriceSource {
-    /// Fetches prices for starting hour + 24 hours.
-    /// Should return an error if an unrecoverable error occoured.
-    /// An error should not be return if hour(s) are missing, instead use Option::None.
-    fn fetch_24hr_prices(
-        &self,
-        start: DateTime<Utc>,
-    ) -> impl std::future::Future<
-        Output = Result<Vec<HourPriceOutput>, Box<dyn std::error::Error + Send + Sync>>,
-    > + Send;
 }

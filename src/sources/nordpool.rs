@@ -1,6 +1,7 @@
 // https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea=NO1&date=2024-10-25
 
-use crate::{utils, HourPriceOutput, PriceSource};
+use crate::sources::{HourPriceOutput, PriceSource, SourceError};
+use crate::utils;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use std::{collections::HashMap, ops::Div};
@@ -10,12 +11,30 @@ pub struct NordpoolPriceSource {
     pub area_code: String,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NordpoolApiResponse {
+    #[serde(rename = "deliveryDateCET")]
+    pub delivery_date: String,
+    pub version: u64,
+    pub updated_at: DateTime<Utc>,
+    pub multi_area_entries: Vec<NordpoolApiMultiAreaEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NordpoolApiMultiAreaEntry {
+    pub delivery_start: DateTime<Utc>,
+    pub delivery_end: DateTime<Utc>,
+    pub entry_per_area: HashMap<String, f64>,
+}
+
 impl PriceSource for NordpoolPriceSource {
     async fn fetch_24hr_prices(
         &self,
-        start: DateTime<Utc>,
-    ) -> Result<Vec<HourPriceOutput>, Box<dyn std::error::Error + Send + Sync>> {
-        let result = reqwest::get(generate_nordpool_api_url(self.area_code.clone(), start))
+        start_day: DateTime<Utc>,
+    ) -> Result<Vec<HourPriceOutput>, SourceError> {
+        let result = reqwest::get(get_api_url(&self.area_code, start_day))
             .await?
             .json::<NordpoolApiResponse>()
             .await?;
@@ -42,27 +61,29 @@ impl PriceSource for NordpoolPriceSource {
     }
 }
 
-fn generate_nordpool_api_url(area: String, date: DateTime<Utc>) -> String {
+fn get_api_url(area_code: &str, date: DateTime<Utc>) -> String {
     format!(
-		"https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area}&date={}",
-		utils::datetime_to_yyyy_mm_dd(date)
-	)
+        "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area_code}&date={}",
+        utils::datetime_to_yyyy_mm_dd(date)
+    )
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct NordpoolApiResponse {
-    #[serde(rename = "deliveryDateCET")]
-    pub delivery_date: String,
-    pub version: u64,
-    pub updated_at: DateTime<Utc>,
-    pub multi_area_entries: Vec<NordpoolApiMultiAreaEntry>,
-}
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use chrono::TimeZone;
+	use googletest::prelude::*;
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct NordpoolApiMultiAreaEntry {
-    pub delivery_start: DateTime<Utc>,
-    pub delivery_end: DateTime<Utc>,
-    pub entry_per_area: HashMap<String, f64>,
+	#[gtest]
+    fn test_api_url() {
+        expect_that!(
+            get_api_url(
+                "NO1",
+                Utc.with_ymd_and_hms(2024, 05, 04, 11, 54, 01).unwrap()
+            ),
+            eq(
+                "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea=NO1&date=2024-05-04"
+            )
+        );
+    }
 }
