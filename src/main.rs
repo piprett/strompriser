@@ -81,7 +81,7 @@ async fn fetch_prices(area: String) -> Option<MqttPricesOutput> {
     let (today_date, tomorrow_date) = utils::get_dates();
     let mut prices = vec![];
 
-    for (day_index, day) in vec![today_date, tomorrow_date].iter().enumerate() {
+    for (day_index, day) in [today_date, tomorrow_date].iter().enumerate() {
         for price_source in &price_sources {
             let day = match price_source.fetch_24hr_prices(*day).await {
                 Ok(today) => today,
