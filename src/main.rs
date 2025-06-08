@@ -1,12 +1,12 @@
 pub mod cli;
 pub mod energiledd;
-pub mod nordpool;
+pub mod sources;
 pub mod utils;
 
 use chrono::{DateTime, Utc};
 use dotenvy::dotenv;
 use energiledd::Energiledd;
-use nordpool::NordpoolPriceSource;
+use sources::nordpool::NordpoolPriceSource;
 use rumqttc::{MqttOptions, QoS};
 use serde::Serialize;
 use std::time::Duration;
