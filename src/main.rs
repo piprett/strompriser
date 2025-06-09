@@ -1,14 +1,13 @@
 #![forbid(unsafe_code)]
 
 pub mod cli;
-pub mod energiledd;
+pub mod energy_tax;
 pub mod sources;
 pub mod utils;
 
 use crate::sources::PriceSource;
 use chrono::{DateTime, Utc};
 use dotenvy::dotenv;
-use energiledd::Energiledd;
 use rumqttc::{MqttOptions, QoS};
 use serde::Serialize;
 use sources::nordpool::NordpoolPriceSource;

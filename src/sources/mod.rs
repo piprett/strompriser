@@ -1,4 +1,4 @@
-use crate::energiledd::Energiledd;
+use crate::energy_tax::EnergyTax;
 use crate::utils;
 use chrono::{DateTime, Duration, Timelike, Utc};
 use std::collections::HashMap;
@@ -29,8 +29,8 @@ pub struct PriceEntry {
 impl PriceEntry {
     pub fn taxify_mut(&mut self) {
         self.price_nok *= 1.25; // 25% moms
-        self.price_nok += Energiledd::from_datetime(self.start_time).get_price();
-		self.price_nok = utils::round_to_decimals(self.price_nok, 3);
+        self.price_nok += EnergyTax::from_datetime(self.start_time).get_price();
+        self.price_nok = utils::round_to_decimals(self.price_nok, 3);
     }
 }
 
