@@ -6,7 +6,6 @@ pub mod sources;
 pub mod utils;
 
 use crate::sources::PriceSource;
-use chrono::{DateTime, Utc};
 use dotenvy::dotenv;
 use rumqttc::{MqttOptions, QoS};
 use serde::Serialize;
@@ -24,31 +23,40 @@ async fn main() {
         .init();
 
     info!("Fetching prices");
-    let prices = fetch_prices(settings.area_code.unwrap_or("NO2".into())).await;
+    let prices = fetch_prices(&settings.area_code).await;
     let serialized_data = serde_json::to_string(&prices).unwrap();
     info!("Prices: {prices:#?}");
     info!("Serialized: {serialized_data}");
 
-    info!("Connecting to MQTT on host {}:1883", settings.mqtt_host);
-    let mut mqtt_options = MqttOptions::new("strompriser", settings.mqtt_host, 1883);
-    mqtt_options.set_keep_alive(Duration::from_secs(5));
-    let (client, mut connection) = rumqttc::AsyncClient::new(mqtt_options, 10);
+    if let Some(mqtt_host) = settings.mqtt_host {
+        let topic = settings
+            .mqtt_topic
+            .unwrap_or(format!("strompriser/{}", &settings.area_code));
 
-    tokio::spawn(async move {
-        info!("Starting event propagation");
+        info!("Connecting to MQTT on {}:1883", mqtt_host);
+        let mut mqtt_options = MqttOptions::new("strompriser", mqtt_host, 1883);
+        mqtt_options.set_keep_alive(Duration::from_secs(5));
+        let (client, mut connection) = rumqttc::AsyncClient::new(mqtt_options, 10);
 
-        while let Ok(event) = connection.poll().await {
-            info!("MQTT: {:?}", event);
-        }
-    });
+        tokio::spawn(async move {
+            info!("Starting MQTT event propagation");
 
-    info!("Queued data to topic {}", settings.mqtt_topic);
-    client
-        .publish(settings.mqtt_topic, QoS::AtLeastOnce, true, serialized_data)
-        .await
-        .unwrap();
+            while let Ok(event) = connection.poll().await {
+                info!("[MQTT] {:?}", event);
+            }
+        });
 
-    time::sleep(Duration::from_secs(2)).await;
+        info!("Queued data to topic {}", topic);
+        client
+            .publish(topic, QoS::AtLeastOnce, true, serialized_data)
+            .await
+            .unwrap();
+
+        time::sleep(Duration::from_secs(2)).await;
+    } else {
+        info!("Missing MQTT host header, not broadcasting data");
+    }
+
     info!("Exiting");
 }
 
@@ -73,8 +81,10 @@ struct MqttPricesOutput {
 /// In the case of both data sources missing an hour, take the average between previous and next filled hour.
 /// If unable to get data, return None.
 /// TODO: Return Result not Option
-async fn fetch_prices(area: String) -> Option<MqttPricesOutput> {
-    let price_sources = vec![NordpoolPriceSource { area_code: area }];
+async fn fetch_prices(area: &str) -> Option<MqttPricesOutput> {
+    let price_sources = vec![NordpoolPriceSource {
+        area_code: area.to_string(),
+    }];
 
     info!(
         "Loaded {} price sources: {price_sources:#?}",

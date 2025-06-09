@@ -31,17 +31,37 @@ pub struct Cli {
     #[arg(short, long, env = "STROMPRISER_LOGGING_LEVEL")]
     pub logging: Option<LoggingLevel>,
 
-    /// Area code / Delivery area. For example NO2
+    /// Area code / Delivery area.
+    /// For example, `NO1` for Eastern Norway or `NO2` for Southern Norway.
     #[arg(long, env = "STROMPRISER_AREA_CODE")]
-    pub area_code: Option<String>,
+    pub area_code: String,
 
+    /// Host name for MQTT connection. Leave empty to disable MQTT.
     #[arg(long, env = "STROMPRISER_MQTT_HOST")]
-    pub mqtt_host: String,
+    pub mqtt_host: Option<String>,
 
+    /// Topic for MQTT broadcast.
+    /// Defaults to `strompriser/{{area_code}}`.
+    /// To disable MQTT, set `mqtt_host` empty.
     #[arg(long, env = "STROMPRISER_MQTT_TOPIC")]
-    pub mqtt_topic: String,
+    pub mqtt_topic: Option<String>,
 }
 
 pub fn get_settings() -> Cli {
     Cli::parse()
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use googletest::prelude::*;
+
+	#[gtest]
+    fn test_into_level_filter() {
+        expect_that!(
+            LevelFilter::from(LoggingLevel::Trace),
+            eq(LevelFilter::TRACE)
+        );
+        expect_that!(LevelFilter::from(LoggingLevel::None), eq(LevelFilter::OFF));
+    }
 }
