@@ -19,22 +19,26 @@ async fn main() {
     let _ = dotenv();
     let settings = cli::get_settings();
     tracing_subscriber::fmt()
-        .with_max_level(settings.logging.unwrap_or(cli::LoggingLevel::Info))
+        .with_max_level(settings.logging)
         .init();
 
-    info!("Fetching prices");
+    info!("Strompriser");
+    info!(" |> Price area:  {}", &settings.area_code);
+    if let Some(mqtt_url) = &settings.mqtt_url {
+        info!(" |> MQTT:  {}/{}", mqtt_url, settings.mqtt_topic);
+    } else {
+        info!(" |> MQTT:  Disabled");
+    }
+
     let prices = fetch_prices(&settings.area_code).await;
     let serialized_data = serde_json::to_string(&prices).unwrap();
     info!("Prices: {prices:#?}");
     info!("Serialized: {serialized_data}");
 
-    if let Some(mqtt_host) = settings.mqtt_host {
-        let topic = settings
-            .mqtt_topic
-            .unwrap_or(format!("strompriser/{}", &settings.area_code));
-
-        info!("Connecting to MQTT on {}:1883", mqtt_host);
-        let mut mqtt_options = MqttOptions::new("strompriser", mqtt_host, 1883);
+    if let Some(mqtt_url) = settings.mqtt_url {
+        info!("Connecting to MQTT");
+        let mut mqtt_options = MqttOptions::parse_url(mqtt_url + "?client_id=strompriser")
+            .expect("Unable to parse MQTT URL");
         mqtt_options.set_keep_alive(Duration::from_secs(5));
         let (client, mut connection) = rumqttc::AsyncClient::new(mqtt_options, 10);
 
@@ -46,9 +50,9 @@ async fn main() {
             }
         });
 
-        info!("Queued data to topic {}", topic);
+        info!("Queued data to topic {}", settings.mqtt_topic);
         client
-            .publish(topic, QoS::AtLeastOnce, true, serialized_data)
+            .publish(settings.mqtt_topic, QoS::AtLeastOnce, true, serialized_data)
             .await
             .unwrap();
 
@@ -73,7 +77,7 @@ struct MqttPricesOutput {
     pub day2: String,
 
     /// Vector containing exactly 48 floats representing NOK price of the hear.
-    /// First entry is 00:00 → 01:00 during UTC based on day1
+    /// The first entry is 00:00 → 01:00 during UTC based on day1
     pub prices: Vec<f64>,
 }
 

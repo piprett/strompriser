@@ -56,7 +56,7 @@ impl PricePeriods {
 
         let mut hours: Vec<f64> = vec![];
 
-        // FIXME: Numberical for loop since hashmap doesn't guarantee order
+        // FIXME: Numerical for loop since hashmap doesn't guarantee order
         for (_, grouped_prices) in prices_by_hour {
             if grouped_prices.is_empty() {
                 return Err(SourceError::MissingForArea);
