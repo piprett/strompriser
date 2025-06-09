@@ -71,8 +71,9 @@ struct MqttPricesOutput {
 }
 
 /// Fetches prices from the price sources.
-/// In the case of both datasources missing an hour, take the average between previous and next filled hour.
+/// In the case of both data sources missing an hour, take the average between previous and next filled hour.
 /// If unable to get data, return None.
+/// TODO: Return Result not Option
 async fn fetch_prices(area: String) -> Option<MqttPricesOutput> {
     let price_sources = vec![NordpoolPriceSource { area_code: area }];
 
@@ -84,9 +85,9 @@ async fn fetch_prices(area: String) -> Option<MqttPricesOutput> {
     let (today_date, tomorrow_date) = utils::get_dates();
     let mut prices = vec![];
 
-    for (day_index, day) in [today_date, tomorrow_date].iter().enumerate() {
+    for (_, day) in [today_date, tomorrow_date].iter().enumerate() {
         for price_source in &price_sources {
-            let day = match price_source.fetch_24hr_prices(*day).await {
+            let mut day = match price_source.price_periods_24h(*day).await {
                 Ok(today) => today,
                 Err(err) => {
                     warn!("Nordpool failed with error: {err}. Continuing with next price source");
@@ -94,46 +95,18 @@ async fn fetch_prices(area: String) -> Option<MqttPricesOutput> {
                 }
             };
 
-            for datapoint in day {
-                // todo: check is index matches datapoint.hour
-                let hour_index = datapoint.hour_index as usize + 24 * day_index;
-
-                match datapoint.price_nok {
-                    None => warn!("Missing hour {} on day {}", datapoint.hour_index, day_index),
-                    Some(price) => match prices.get(hour_index) {
-                        None => {
-                            prices.insert(
-                                hour_index,
-                                utils::round_to_decimals(
-                                    price * 1.25
-                                        + Energiledd::from_datetime(DateTime::from(
-                                            datapoint.start_time,
-                                        ))
-                                        .get_price(),
-                                    3,
-                                ),
-                            );
-                        }
-                        Some(old_price) => {
-                            if *old_price != price {
-                                warn!(
-                                    "Found price which didn't match with previous price sources at hour {}. Using old price",
-                                    datapoint.hour_index
-                                );
-                            }
-                        }
-                    },
-                };
+            if !day.is_complete(today_date) {
+                warn!("Incorrect amount of datapoints received. Continuing with next price source");
+                continue;
             }
 
-            if prices.len() >= 48 {
-                break;
-            }
+            day.taxify_mut();
+
+            // Should never error due to `day.is_complete()`.
+            prices.append(&mut day.to_price_by_hour().unwrap());
+            break;
         }
     }
-
-    // todo: average out missing hours
-    // todo: return none if missing >= 2 consecutive hours
 
     Some(MqttPricesOutput {
         day1: utils::datetime_to_yyyy_mm_dd(today_date),

@@ -1,23 +1,33 @@
 // https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea=NO1&date=2024-10-25
 
-use crate::sources::{HourPriceOutput, PriceSource, SourceError};
+use crate::sources::{PriceEntry, PricePeriods, PriceSource, SourceError};
 use crate::utils;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
-use std::{collections::HashMap, ops::Div};
+use std::collections::HashMap;
 
 #[derive(Debug)]
 pub struct NordpoolPriceSource {
     pub area_code: String,
 }
 
+/// The interesting fields of the API response from the NordPool DayAhead API.
+/// The fields that aren't included:
+/// - updatedAt
+/// - market
+/// - blockPriceAggregates
+/// - exchangeRate
+/// - areaStates
+/// - areaAverages
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NordpoolApiResponse {
     #[serde(rename = "deliveryDateCET")]
     pub delivery_date: String,
+    // TODO: Check for version mismatch
     pub version: u64,
-    pub updated_at: DateTime<Utc>,
+    // TODO: Check for currency mismatch
+    pub currency: String,
     pub multi_area_entries: Vec<NordpoolApiMultiAreaEntry>,
 }
 
@@ -30,34 +40,33 @@ struct NordpoolApiMultiAreaEntry {
 }
 
 impl PriceSource for NordpoolPriceSource {
-    async fn fetch_24hr_prices(
+    async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
-    ) -> Result<Vec<HourPriceOutput>, SourceError> {
+    ) -> Result<PricePeriods, SourceError> {
         let result = reqwest::get(get_api_url(&self.area_code, start_day))
             .await?
             .json::<NordpoolApiResponse>()
             .await?;
 
-        let mut output: Vec<HourPriceOutput> = vec![];
+        let mut periods = PricePeriods::default();
 
-        for (index, price) in result.multi_area_entries.iter().enumerate() {
-            // todo: check index vs period start and end
+        for (_, price) in result.multi_area_entries.iter().enumerate() {
+            // Prices are in megawatt-hours, divide by 1000 for kilowatt-hours.
+            let price_nok = price
+                .entry_per_area
+                .get(&self.area_code)
+                .ok_or(SourceError::MissingForArea)?
+                / 1000.0;
 
-            output.push(HourPriceOutput {
-                hour_index: index as u32,
-                price_nok: Some(
-                    price
-                        .entry_per_area
-                        .get(&self.area_code)
-                        .expect("Price for area not found")
-                        .div(1000_f64),
-                ),
+            periods.0.push(PriceEntry {
                 start_time: price.delivery_start,
+                end_time: price.delivery_end,
+                price_nok,
             });
         }
 
-        Ok(output)
+        Ok(periods)
     }
 }
 

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Datelike, Local, Timelike};
+use chrono::{DateTime, Datelike, Local, Timelike, Utc};
 
 pub enum Energiledd {
     Dag,
@@ -13,11 +13,14 @@ impl Energiledd {
         }
     }
 
-    pub fn from_datetime(time: DateTime<Local>) -> Self {
-        match time.weekday() {
+    pub fn from_datetime(datetime_utc: DateTime<Utc>) -> Self {
+        // Convert from UTC to local since energiledd is based on local time
+        let datetime = DateTime::<Local>::from(datetime_utc);
+
+        match datetime.weekday() {
             chrono::Weekday::Sat | chrono::Weekday::Sun => Energiledd::Natt,
             _ => {
-                if time.hour() >= 6 && time.hour() < 22 {
+                if datetime.hour() >= 6 && datetime.hour() < 22 {
                     Energiledd::Dag
                 } else {
                     Energiledd::Natt
@@ -26,3 +29,4 @@ impl Energiledd {
         }
     }
 }
+
