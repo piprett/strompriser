@@ -8,14 +8,8 @@ pub fn start_of_hour(date: &DateTime<Utc>) -> DateTime<Utc> {
     date.with_minute(0).unwrap().with_second(0).unwrap()
 }
 
-// TODO: Test
 pub fn start_of_day(date: &DateTime<Utc>) -> DateTime<Utc> {
-    date.with_minute(0)
-        .unwrap()
-        .with_second(0)
-        .unwrap()
-        .with_hour(0)
-        .unwrap()
+    start_of_hour(date).with_hour(0).unwrap()
 }
 
 pub fn get_dates() -> (DateTime<Utc>, DateTime<Utc>) {
@@ -87,6 +81,14 @@ mod tests {
     }
 
     #[gtest]
+    fn test_start_of_day() {
+        expect_that!(
+            start_of_day(&Utc.with_ymd_and_hms(2024, 5, 4, 2, 14, 59).unwrap()),
+            eq(Utc.with_ymd_and_hms(2024, 5, 4, 0, 0, 0).unwrap())
+        )
+    }
+
+    #[gtest]
     fn test_get_dates() {
         let dates = get_dates();
         let now = Utc::now();
@@ -153,5 +155,6 @@ mod tests {
     #[gtest]
     fn test_average_f64_vec() {
         expect_that!(average_f64_vec(vec![10.0, 20.0]), eq(15.0));
+        expect_that!(average_f64_vec(vec![-100.0, 20.0]), eq(-40.0));
     }
 }
