@@ -5,6 +5,7 @@ use crate::utils;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use std::collections::HashMap;
+use tracing::debug;
 
 #[derive(Debug)]
 pub struct NordpoolPriceSource {
@@ -62,28 +63,35 @@ impl PriceSource for NordpoolPriceSource {
             periods.0.push(PriceEntry {
                 start_time: price.delivery_start,
                 end_time: price.delivery_end,
-                price_nok,
+                price_nok: utils::round_to_decimals(price_nok, 3),
             });
         }
 
         Ok(periods)
     }
+
+    fn name(&self) -> String {
+        "Nordpool".to_string()
+    }
 }
 
 fn get_api_url(area_code: &str, date: DateTime<Utc>) -> String {
-    format!(
+    let url = format!(
         "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area_code}&date={}",
         utils::datetime_to_yyyy_mm_dd(date)
-    )
+    );
+
+    debug!("Nordpool url is {url}");
+    url
 }
 
 #[cfg(test)]
 mod tests {
-	use super::*;
-	use chrono::TimeZone;
-	use googletest::prelude::*;
+    use super::*;
+    use chrono::TimeZone;
+    use googletest::prelude::*;
 
-	#[gtest]
+    #[gtest]
     fn test_api_url() {
         expect_that!(
             get_api_url(

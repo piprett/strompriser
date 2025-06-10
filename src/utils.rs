@@ -8,11 +8,20 @@ pub fn start_of_hour(date: &DateTime<Utc>) -> DateTime<Utc> {
     date.with_minute(0).unwrap().with_second(0).unwrap()
 }
 
+// TODO: Test
+pub fn start_of_day(date: &DateTime<Utc>) -> DateTime<Utc> {
+    date.with_minute(0)
+        .unwrap()
+        .with_second(0)
+        .unwrap()
+        .with_hour(0)
+        .unwrap()
+}
+
 pub fn get_dates() -> (DateTime<Utc>, DateTime<Utc>) {
-    (
-        Utc::now(),
-        Utc::now().checked_add_days(Days::new(1)).unwrap(),
-    )
+    let now = start_of_day(&Utc::now());
+
+    (now, now.checked_add_days(Days::new(1)).unwrap())
 }
 
 /// Finds the DateTime hours between two DateTimes.

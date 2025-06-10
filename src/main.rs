@@ -10,7 +10,6 @@ use dotenvy::dotenv;
 use rumqttc::{MqttOptions, QoS};
 use serde::Serialize;
 use sources::nordpool::NordpoolPriceSource;
-use std::time::Duration;
 use tokio::time;
 use tracing::{info, warn};
 
@@ -30,6 +29,14 @@ async fn main() {
         info!(" |> MQTT:  Disabled");
     }
 
+    let price_sources = vec![NordpoolPriceSource {
+        area_code: settings.area_code.clone(),
+    }];
+    info!(" |> Sources ({}):", price_sources.len());
+    for price_source in price_sources {
+        info!("   |> {}", price_source.name());
+    }
+
     let prices = fetch_prices(&settings.area_code).await;
     let serialized_data = serde_json::to_string(&prices).unwrap();
     info!("Prices: {prices:#?}");
@@ -39,7 +46,7 @@ async fn main() {
         info!("Connecting to MQTT");
         let mut mqtt_options = MqttOptions::parse_url(mqtt_url + "?client_id=strompriser")
             .expect("Unable to parse MQTT URL");
-        mqtt_options.set_keep_alive(Duration::from_secs(5));
+        mqtt_options.set_keep_alive(std::time::Duration::from_secs(5));
         let (client, mut connection) = rumqttc::AsyncClient::new(mqtt_options, 10);
 
         tokio::spawn(async move {
@@ -56,9 +63,9 @@ async fn main() {
             .await
             .unwrap();
 
-        time::sleep(Duration::from_secs(2)).await;
+        time::sleep(std::time::Duration::from_secs(2)).await;
     } else {
-        info!("Missing MQTT host header, not broadcasting data");
+        info!("Missing MQTT host variable, not broadcasting data");
     }
 
     info!("Exiting");
@@ -90,11 +97,6 @@ async fn fetch_prices(area: &str) -> Option<MqttPricesOutput> {
         area_code: area.to_string(),
     }];
 
-    info!(
-        "Loaded {} price sources: {price_sources:#?}",
-        &price_sources.len()
-    );
-
     let (today_date, tomorrow_date) = utils::get_dates();
     let mut prices = vec![];
 
@@ -103,13 +105,18 @@ async fn fetch_prices(area: &str) -> Option<MqttPricesOutput> {
             let mut day = match price_source.price_periods_24h(*day).await {
                 Ok(today) => today,
                 Err(err) => {
-                    warn!("Nordpool failed with error: {err}. Continuing with next price source");
+                    warn!("Nordpool failed with error: {err}. Re-trying with next price source");
                     continue;
                 }
             };
 
-            if !day.is_complete(today_date) {
-                warn!("Incorrect amount of datapoints received. Continuing with next price source");
+            // TODO: Give it a start time again
+            // Issue is timezones
+            if let Some(missing) = day.missing_timeslots() {
+                // TODO: Properly format
+                warn!(
+                    "Missing price period in 24 hour period. Missing periods: {missing:?}. Re-trying with next price source"
+                );
                 continue;
             }
 

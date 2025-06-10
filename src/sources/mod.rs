@@ -72,29 +72,53 @@ impl PricePeriods {
         self.0.iter_mut().for_each(|v| v.taxify_mut());
     }
 
-    /// Checks if every timeslot in the 24h period, is accounted for.
-    pub fn is_complete(&self, start: DateTime<Utc>) -> bool {
+    /// Returns the list of missing timeslots in the 24h period starting from `start`.
+    /// If [Option::None] is returned, the time period is complete.
+    pub fn missing_timeslots(&self) -> Option<Vec<(DateTime<Utc>, DateTime<Utc>)>> {
         let mut entries = self.0.clone();
+        let mut missing = Vec::new();
+
         if entries.is_empty() {
-            return false;
+			// We don't know when it is supposed to start, so we can't add it to the Vec.
+			// This will still return an [Option::Some], so it should consider the data faulty.
+            return Some(missing);
         }
-
+		
         entries.sort_by_key(|e| e.start_time);
-
-        let end = start + Duration::hours(24);
+		// We can safely unwrap, since we already checked if ::is_empty()
+        let start = entries.get(0).unwrap().start_time;
+		
         let mut current_time = start;
+        let end = start + Duration::hours(24);
 
         for entry in entries {
-            if entry.start_time != current_time {
-                return false;
+            // Skip entries that are entirely before the current window
+            if entry.end_time <= current_time {
+                continue;
             }
-            if entry.end_time <= entry.start_time {
-                return false;
+
+            // If there's a gap between current time and entry's start, record it
+            if entry.start_time > current_time {
+                missing.push((current_time, entry.start_time));
+                current_time = entry.start_time;
             }
-            current_time = entry.end_time;
+
+            // Extend current_time to entry's end_time if it's beyond
+            if entry.end_time > current_time {
+                current_time = entry.end_time;
+            }
         }
 
-        current_time == start
+        // If time remains after the last entry, add it to missing
+        if current_time < end {
+            missing.push((current_time, end));
+        }
+
+        if missing.is_empty() {
+            return None;
+        }
+
+        Some(missing)
     }
 }
 
@@ -109,4 +133,7 @@ pub trait PriceSource {
         &self,
         start_day: DateTime<Utc>,
     ) -> Result<PricePeriods, SourceError>;
+
+    // TODO: Replace with Display
+    fn name(&self) -> String;
 }
