@@ -8,8 +8,8 @@ pub enum EnergyTax {
 impl EnergyTax {
     pub fn get_price(self) -> f64 {
         match self {
-            EnergyTax::Day => 0.5755,
-            EnergyTax::Night => 0.4255,
+            EnergyTax::Day => 0.54,
+            EnergyTax::Night => 0.39,
         }
     }
 
