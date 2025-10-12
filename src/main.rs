@@ -37,8 +37,11 @@ async fn main() {
         info!("   |> {}", price_source.name());
     }
 
-    let prices = fetch_prices(&settings.area_code).await;
+    let prices = fetch_prices(&settings.area_code).await.unwrap();
     let serialized_data = serde_json::to_string(&prices).unwrap();
+    if prices.prices.len() != 48 {
+        warn!("Unexpected: price count is not 48");
+    }
     info!("Prices: {prices:#?}");
     info!("Serialized: {serialized_data}");
 

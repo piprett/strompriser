@@ -83,7 +83,7 @@ impl PricePeriods {
             warn!("Unexpected: prices grouped by hour does not have 24 entries");
         }
 
-        for index in 0..prices_by_hour.len() - 1 {
+        for index in 0..prices_by_hour.len() {
             let grouped = prices_by_hour
                 .get(&(index as u32))
                 .expect("Unable to get grouped price for hour");
@@ -93,7 +93,7 @@ impl PricePeriods {
             }
 
             let average = utils::round_to_decimals(utils::average_f64_vec(grouped.clone()), 2);
-            debug!("Average price for hour {} is {}NOK", index, average);
+            debug!("Average price for hour {} is {}NOK.", index, average,);
             hours.push(average);
         }
 

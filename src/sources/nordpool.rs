@@ -1,5 +1,3 @@
-// https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea=NO1&date=2024-10-25
-
 use crate::sources::{PriceEntry, PricePeriods, PriceSource, SourceError};
 use crate::utils;
 use chrono::{DateTime, Utc};
