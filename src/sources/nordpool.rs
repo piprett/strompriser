@@ -23,6 +23,7 @@ pub struct NordpoolPriceSource {
 /// - areaAverages
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[allow(unused)]
 struct NordpoolApiResponse {
     #[serde(rename = "deliveryDateCET")]
     pub delivery_date: String,
@@ -65,7 +66,7 @@ impl PriceSource for NordpoolPriceSource {
             periods.0.push(PriceEntry {
                 start_time: price.delivery_start,
                 end_time: price.delivery_end,
-                price_nok: price_nok,
+                price_nok,
             });
         }
 
