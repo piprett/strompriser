@@ -12,3 +12,6 @@ cross build --target armv7-unknown-linux-musleabihf --release
 
 ### Nordpool
 
+## Design decisions
+
+Try datasources in order. If a datasource is missing, try next datasource. If no datasource has it, don't push data.

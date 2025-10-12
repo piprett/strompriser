@@ -1,10 +1,10 @@
 use crate::energy_tax::EnergyTax;
 use crate::utils;
-use chrono::{DateTime, Duration, Timelike, Utc};
+use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
 use std::collections::HashMap;
 use thiserror::Error;
+use tracing::{debug, info, warn};
 
-pub mod entsoe;
 pub mod nordpool;
 
 #[derive(Error, Debug)]
@@ -17,6 +17,9 @@ pub enum SourceError {
 
     #[error("Missing data for specified area code")]
     MissingForArea,
+
+    #[error("No data for requested time")]
+    MissingForDate,
 }
 
 #[derive(Debug, Clone)]
@@ -30,11 +33,10 @@ impl PriceEntry {
     pub fn taxify_mut(&mut self) {
         self.price_nok *= 1.25; // 25% moms
         self.price_nok += EnergyTax::from_datetime(self.start_time).get_price();
-        self.price_nok = utils::round_to_decimals(self.price_nok, 3);
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct PricePeriods(Vec<PriceEntry>);
 
 impl PricePeriods {
@@ -43,26 +45,56 @@ impl PricePeriods {
         // Value is a Vec of the price entries for that hour
         let mut prices_by_hour: HashMap<u32, Vec<f64>> = HashMap::new();
 
+        // Identify offset between UTC and local timezone delivered by Nordpool
+        let first_delivery = self.0.first().unwrap().start_time;
+        let last_delivery = self.0.last().unwrap().start_time;
+        let timezone_offset = if first_delivery.day() != last_delivery.day() {
+            24 - first_delivery.hour()
+        } else {
+            0
+        };
+        info!("Timezone offset between source timestamp and source days: {timezone_offset} hours");
+
         for period in &self.0 {
             let between = utils::hours_between(&period.start_time, &period.end_time);
 
             for hour in between {
+                let mut index = hour.hour() + timezone_offset;
+                if index >= 24 {
+                    index -= 24;
+                }
+
+                debug!(
+                    "Pushing price {} for source hour {}, index {index}",
+                    period.price_nok,
+                    hour.hour()
+                );
+
                 prices_by_hour
-                    .entry(hour.hour())
-                    .or_insert_with(Vec::<f64>::new)
+                    .entry(index)
+                    .or_default()
                     .push(period.price_nok);
             }
         }
 
         let mut hours: Vec<f64> = vec![];
 
-        // FIXME: Numerical for loop since hashmap doesn't guarantee order
-        for (_, grouped_prices) in prices_by_hour {
-            if grouped_prices.is_empty() {
+        if prices_by_hour.len() != 24 {
+            warn!("Unexpected: prices grouped by hour does not have 24 entries");
+        }
+
+        for index in 0..prices_by_hour.len() - 1 {
+            let grouped = prices_by_hour
+                .get(&(index as u32))
+                .expect("Unable to get grouped price for hour");
+
+            if grouped.is_empty() {
                 return Err(SourceError::MissingForArea);
             }
 
-            hours.push(utils::average_f64_vec(grouped_prices));
+            let average = utils::round_to_decimals(utils::average_f64_vec(grouped.clone()), 2);
+            debug!("Average price for hour {} is {}NOK", index, average);
+            hours.push(average);
         }
 
         Ok(hours)
@@ -79,15 +111,15 @@ impl PricePeriods {
         let mut missing = Vec::new();
 
         if entries.is_empty() {
-			// We don't know when it is supposed to start, so we can't add it to the Vec.
-			// This will still return an [Option::Some], so it should consider the data faulty.
+            // We don't know when it is supposed to start, so we can't add it to the Vec.
+            // This will still return an [Option::Some], so it should consider the data faulty.
             return Some(missing);
         }
-		
+
         entries.sort_by_key(|e| e.start_time);
-		// We can safely unwrap, since we already checked if ::is_empty()
-        let start = entries.get(0).unwrap().start_time;
-		
+        // We can safely unwrap, since we already checked if ::is_empty()
+        let start = entries.first().unwrap().start_time;
+
         let mut current_time = start;
         let end = start + Duration::hours(24);
 

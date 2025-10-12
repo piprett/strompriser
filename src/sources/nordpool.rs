@@ -3,6 +3,7 @@
 use crate::sources::{PriceEntry, PricePeriods, PriceSource, SourceError};
 use crate::utils;
 use chrono::{DateTime, Utc};
+use reqwest::StatusCode;
 use serde::Deserialize;
 use std::collections::HashMap;
 use tracing::debug;
@@ -45,25 +46,26 @@ impl PriceSource for NordpoolPriceSource {
         &self,
         start_day: DateTime<Utc>,
     ) -> Result<PricePeriods, SourceError> {
-        let result = reqwest::get(get_api_url(&self.area_code, start_day))
-            .await?
-            .json::<NordpoolApiResponse>()
-            .await?;
+        let request = reqwest::get(get_api_url(&self.area_code, start_day)).await?;
+        if request.status() == StatusCode::NO_CONTENT {
+            Err(SourceError::MissingForDate)?
+        }
+        let result = request.json::<NordpoolApiResponse>().await?;
 
         let mut periods = PricePeriods::default();
 
-        for (_, price) in result.multi_area_entries.iter().enumerate() {
+        for price in result.multi_area_entries.iter() {
             // Prices are in megawatt-hours, divide by 1000 for kilowatt-hours.
             let price_nok = price
                 .entry_per_area
                 .get(&self.area_code)
                 .ok_or(SourceError::MissingForArea)?
-                / 1000.0;
+                / 1000f64;
 
             periods.0.push(PriceEntry {
                 start_time: price.delivery_start,
                 end_time: price.delivery_end,
-                price_nok: utils::round_to_decimals(price_nok, 3),
+                price_nok: price_nok,
             });
         }
 

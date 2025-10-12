@@ -11,7 +11,7 @@ use rumqttc::{MqttOptions, QoS};
 use serde::Serialize;
 use sources::nordpool::NordpoolPriceSource;
 use tokio::time;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 #[tokio::main]
 async fn main() {
@@ -100,7 +100,7 @@ async fn fetch_prices(area: &str) -> Option<MqttPricesOutput> {
     let (today_date, tomorrow_date) = utils::get_dates();
     let mut prices = vec![];
 
-    for (_, day) in [today_date, tomorrow_date].iter().enumerate() {
+    for day in [today_date, tomorrow_date].iter() {
         for price_source in &price_sources {
             let mut day = match price_source.price_periods_24h(*day).await {
                 Ok(today) => today,
@@ -121,6 +121,7 @@ async fn fetch_prices(area: &str) -> Option<MqttPricesOutput> {
             }
 
             day.taxify_mut();
+            debug!("Taxified day: {:?}", day);
 
             // Should never error due to `day.is_complete()`.
             prices.append(&mut day.to_price_by_hour().unwrap());
