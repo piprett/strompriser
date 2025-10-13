@@ -7,9 +7,7 @@ use std::collections::HashMap;
 use tracing::debug;
 
 #[derive(Debug)]
-pub struct NordpoolPriceSource {
-    pub area_code: String,
-}
+pub struct NordpoolPriceSource {}
 
 /// The interesting fields of the API response from the NordPool DayAhead API.
 /// The fields that aren't included:
@@ -40,12 +38,14 @@ struct NordpoolApiMultiAreaEntry {
     pub entry_per_area: HashMap<String, f64>,
 }
 
+#[async_trait::async_trait]
 impl PriceSource for NordpoolPriceSource {
     async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
+        area_code: &str,
     ) -> Result<PricePeriods, SourceError> {
-        let request = reqwest::get(get_api_url(&self.area_code, start_day)).await?;
+        let request = reqwest::get(get_api_url(area_code, start_day)).await?;
         if request.status() == StatusCode::NO_CONTENT {
             Err(SourceError::MissingForDate)?
         }
@@ -57,7 +57,7 @@ impl PriceSource for NordpoolPriceSource {
             // Prices are in megawatt-hours, divide by 1000 for kilowatt-hours.
             let price_nok = price
                 .entry_per_area
-                .get(&self.area_code)
+                .get(area_code)
                 .ok_or(SourceError::MissingForArea)?
                 / 1000f64;
 

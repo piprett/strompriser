@@ -1,5 +1,6 @@
 use crate::energy_tax::EnergyTax;
 use crate::utils;
+use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
 use std::collections::HashMap;
 use thiserror::Error;
@@ -154,18 +155,15 @@ impl PricePeriods {
     }
 }
 
-pub trait PriceSource {
-    /// Fetches price periods for the day of the datetime, from midnight to midnight of the next day.
-    ///
-    /// Using async traits is generally considered bad practice, but it's fine since this is a
-    /// program not a library. Consider using `async-trait` crate in the future.
-    #[allow(async_fn_in_trait)]
+#[async_trait]
+pub trait PriceSource: Send + Sync {
     /// Fetches price periods for the day of the datetime, from midnight to midnight of the next day.
     async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
+        area_code: &str,
     ) -> Result<PricePeriods, SourceError>;
 
-    // TODO: Replace with Display
+    // TODO: Replace with &'static str to prevent allocation
     fn name(&self) -> String;
 }

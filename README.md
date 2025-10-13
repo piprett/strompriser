@@ -12,6 +12,10 @@ cross build --target armv7-unknown-linux-musleabihf --release
 
 ### Nordpool
 
+## Deployment
+
+Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. It is designed to be ran in Docker, in which you can re-map the port to whatever you wish.
+
 ## Design decisions
 
 Try datasources in order. If a datasource is missing, try next datasource. If no datasource has it, don't push data.
