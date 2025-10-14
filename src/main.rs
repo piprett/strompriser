@@ -15,13 +15,18 @@ async fn main() {
         .init();
 
     info!("Strompriser");
+    info!("-----------");
+    info!("");
 
     let price_sources: Vec<Arc<dyn PriceSource>> = vec![Arc::new(NordpoolPriceSource {})];
 
-    info!(" |> Sources ({}):", price_sources.len());
+    info!("Price sources ({}):", price_sources.len());
     for price_source in &price_sources {
-        info!("   |> {}", price_source.name());
+        info!("  → {}", price_source.name());
     }
+    info!("");
+    info!("-----------");
+    info!("");
 
     let router = configure_router(price_sources);
     strompriser::serve(router).await;

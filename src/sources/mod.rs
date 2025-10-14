@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
 use std::collections::HashMap;
 use thiserror::Error;
-use tracing::{debug, info, warn};
+use tracing::{debug, warn};
 
 pub mod nordpool;
 
@@ -54,7 +54,7 @@ impl PricePeriods {
         } else {
             0
         };
-        info!("Timezone offset between source timestamp and source days: {timezone_offset} hours");
+        debug!("Timezone offset between source timestamp and source days: {timezone_offset} hours");
 
         for period in &self.0 {
             let between = utils::hours_between(&period.start_time, &period.end_time);

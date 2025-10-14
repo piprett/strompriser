@@ -4,7 +4,7 @@ use axum::{
     extract::{Path, State},
 };
 use serde::Serialize;
-use tracing::{debug, warn};
+use tracing::{info, warn};
 
 #[derive(Debug, Serialize)]
 pub struct PriceOutput {
@@ -34,10 +34,14 @@ pub async fn get_prices_for_area(
     for day in [today_date, tomorrow_date].iter() {
         // Loops every source, but breaks as soon as one succeeds
         for price_source in &state.sources {
+            info!("Fetching prices using {}", price_source.name());
+
             let mut day = match price_source.price_periods_24h(*day, &area).await {
                 Ok(today) => today,
                 Err(err) => {
-                    warn!("Nordpool failed with error: {err}. Re-trying with next price source");
+                    warn!(
+                        "Price source failed with error: {err}. Re-trying with next price source"
+                    );
                     continue;
                 }
             };
@@ -51,7 +55,6 @@ pub async fn get_prices_for_area(
             }
 
             day.taxify_mut();
-            debug!("Taxified day: {:?}", day);
 
             // Should never error due to `day.is_complete()`.
             prices.append(&mut day.to_price_by_hour().unwrap());
