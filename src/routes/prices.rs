@@ -34,9 +34,9 @@ pub async fn get_prices_for_area(
     for day in [today_date, tomorrow_date].iter() {
         // Loops every source, but breaks as soon as one succeeds
         for price_source in &state.sources {
-            info!("Fetching prices using {}", price_source.name());
+            info!("Fetching prices using {}", price_source.source.name());
 
-            let mut day = match price_source.price_periods_24h(*day, &area).await {
+            let mut day = match price_source.source.price_periods_24h(*day, &area).await {
                 Ok(today) => today,
                 Err(err) => {
                     warn!(

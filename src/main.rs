@@ -2,7 +2,7 @@ use dotenvy::dotenv;
 use std::sync::Arc;
 use strompriser::{
     cli, configure_router,
-    sources::{PriceSource, nordpool::NordpoolPriceSource},
+    sources::{PriceSourceContainer, nordpool::NordpoolPriceSource},
 };
 use tracing::info;
 
@@ -18,11 +18,13 @@ async fn main() {
     info!("-----------");
     info!("");
 
-    let price_sources: Vec<Arc<dyn PriceSource>> = vec![Arc::new(NordpoolPriceSource {})];
+    let price_sources: Vec<Arc<PriceSourceContainer>> = vec![Arc::new(PriceSourceContainer::new(
+        Box::new(NordpoolPriceSource {}),
+    ))];
 
     info!("Price sources ({}):", price_sources.len());
     for price_source in &price_sources {
-        info!("  → {}", price_source.name());
+        info!("  → {}", price_source.source.name());
     }
     info!("");
     info!("-----------");

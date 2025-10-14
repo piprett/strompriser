@@ -7,21 +7,26 @@ use chrono::{DateTime, Utc};
 
 #[derive(Debug)]
 pub struct EntsoePriceSource {
-    pub api_key: String,
+    // pub api_key: String,
 }
 
 // TODO: Create enum of PriceAreas. https://transparencyplatform.zendesk.com/hc/en-us/articles/15885757676308-Area-List-with-Energy-Identification-Code-EIC
-const AREA_CODE: &'static str = "10YNO-2--------T";
 
+#[async_trait::async_trait]
 impl PriceSource for EntsoePriceSource {
     async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
+        area: &str,
     ) -> Result<PricePeriods, SourceError> {
         todo!()
     }
 
     fn name(&self) -> String {
         "ENTSO-E".to_string()
+    }
+
+    fn check_config(&self) -> bool {
+        true
     }
 }

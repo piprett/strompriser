@@ -6,18 +6,18 @@ pub mod routes;
 pub mod sources;
 pub mod utils;
 
-use crate::sources::PriceSource;
+use crate::sources::PriceSourceContainer;
 use axum::{Router, routing::get};
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct AppState {
-    sources: Vec<Arc<dyn PriceSource>>,
+    sources: Vec<Arc<PriceSourceContainer>>,
 }
 
-pub fn configure_router(sources: Vec<Arc<dyn PriceSource>>) -> Router {
+pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>) -> Router {
     Router::new()
-        .route("/", get(|| async { "Hello, World!" }))
+        .route("/", get(routes::index::index_route))
         .route("/prices/{area}", get(routes::prices::get_prices_for_area))
         .with_state(AppState { sources })
 }

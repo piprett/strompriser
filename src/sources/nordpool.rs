@@ -74,6 +74,11 @@ impl PriceSource for NordpoolPriceSource {
     fn name(&self) -> String {
         "Nordpool".to_string()
     }
+
+    fn check_config(&self) -> bool {
+        // Nordpool doesn't require any config, and as such the config is always valid.
+        true
+    }
 }
 
 fn get_api_url(area_code: &str, date: DateTime<Utc>) -> String {
