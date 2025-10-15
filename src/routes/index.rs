@@ -36,7 +36,7 @@ pub async fn index_route(State(state): State<AppState>) -> Html<String> {
 
     for source in state.sources {
         sources.push(AnonymizedSource {
-            name: source.source.name(),
+            name: source.name.to_string(),
             status: if source.failed_at.is_some() {
                 SourceStatus::ERR
             } else if !source.source.check_config() {

@@ -19,12 +19,13 @@ async fn main() {
     info!("");
 
     let price_sources: Vec<Arc<PriceSourceContainer>> = vec![Arc::new(PriceSourceContainer::new(
+        "Nord Pool",
         Box::new(NordpoolPriceSource {}),
     ))];
 
     info!("Price sources ({}):", price_sources.len());
     for price_source in &price_sources {
-        info!("  → {}", price_source.source.name());
+        info!("  → {}", price_source.name);
     }
     info!("");
     info!("-----------");

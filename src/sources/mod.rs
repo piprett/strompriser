@@ -164,9 +164,6 @@ pub trait PriceSource: Send + Sync {
         area_code: &str,
     ) -> Result<PricePeriods, SourceError>;
 
-    // TODO: Replace with &'static str to prevent allocation
-    fn name(&self) -> String;
-
     /// Validates if the source configuration is valid.
     /// This may for example check if an API was provided and works.
     fn check_config(&self) -> bool;
@@ -176,13 +173,15 @@ pub trait PriceSource: Send + Sync {
 pub struct PriceSourceContainer {
     pub source: Box<dyn PriceSource>,
     pub failed_at: Option<DateTime<Utc>>,
+    pub name: &'static str,
 }
 
 impl PriceSourceContainer {
-    pub fn new(source: Box<dyn PriceSource>) -> Self {
+    pub fn new(name: &'static str, source: Box<dyn PriceSource>) -> Self {
         Self {
-            failed_at: None,
             source: source,
+            name,
+            failed_at: None,
         }
     }
 }
