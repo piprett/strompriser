@@ -1,20 +1,26 @@
-# Strompriser
+<h1 align="center"> Strompriser </h1>
+<p align="center">A robust service to fetch Norwegian electricity prices.</p>
 
-A useful utility to scrape, parse, and push Norwegian electricity prices.
+## Goals
 
-Compiling for Raspberry Pi 3:
+The goal of Strompriser is to fetch Norwegian electricity prices, especially for use in smarthomes, with a focus on being robust.
 
-```bash
-cross build --target armv7-unknown-linux-musleabihf --release
-```
+**Supported price sources:**
 
-## Data sources
-
-### Nordpool
+- Nord Pool
+- ENTSO-E (API key required)
 
 ## Deployment
 
 Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. It is designed to be ran in Docker, in which you can re-map the port to whatever you wish.
+
+### Compiling
+
+Cross-compiling to Raspberry Pi 3:
+
+```bash
+cross build --target armv7-unknown-linux-musleabihf --release
+```
 
 ## Design decisions
 
