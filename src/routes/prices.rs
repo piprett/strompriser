@@ -1,4 +1,4 @@
-use crate::{AppState, utils};
+use crate::{AppState, sources::DeliveryArea, utils};
 use axum::{
     Json,
     extract::{Path, State},
@@ -25,7 +25,7 @@ pub struct PriceOutput {
 
 // TODO: consider making an area enum
 pub async fn get_prices_for_area(
-    Path(area): Path<String>,
+    Path(area): Path<DeliveryArea>,
     State(state): State<AppState>,
 ) -> Json<PriceOutput> {
     let (today_date, tomorrow_date) = utils::get_dates();

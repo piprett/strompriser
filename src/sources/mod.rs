@@ -2,7 +2,8 @@ use crate::energy_tax::EnergyTax;
 use crate::utils;
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
-use std::collections::HashMap;
+use serde::Deserialize;
+use std::{collections::HashMap, fmt::Display};
 use thiserror::Error;
 use tracing::{debug, warn};
 
@@ -161,7 +162,7 @@ pub trait PriceSource: Send + Sync {
     async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
-        area_code: &str,
+        area_code: &DeliveryArea,
     ) -> Result<PricePeriods, SourceError>;
 
     /// Validates if the source configuration is valid.
@@ -169,7 +170,6 @@ pub trait PriceSource: Send + Sync {
     fn check_config(&self) -> bool;
 }
 
-// We create a container such that we can store fails
 pub struct PriceSourceContainer {
     pub source: Box<dyn PriceSource>,
     pub failed_at: Option<DateTime<Utc>>,
@@ -183,5 +183,26 @@ impl PriceSourceContainer {
             name,
             failed_at: None,
         }
+    }
+}
+
+#[derive(Deserialize)]
+pub enum DeliveryArea {
+    NO1,
+    NO2,
+    NO3,
+    NO4,
+    NO5,
+}
+
+impl Display for DeliveryArea {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            DeliveryArea::NO1 => "NO1",
+            DeliveryArea::NO2 => "NO2",
+            DeliveryArea::NO3 => "NO3",
+            DeliveryArea::NO4 => "NO4",
+            DeliveryArea::NO5 => "NO5",
+        })
     }
 }

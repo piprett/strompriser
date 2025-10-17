@@ -1,4 +1,4 @@
-use crate::sources::{PriceEntry, PricePeriods, PriceSource, SourceError};
+use crate::sources::{DeliveryArea, PriceEntry, PricePeriods, PriceSource, SourceError};
 use crate::utils;
 use chrono::{DateTime, Utc};
 use reqwest::StatusCode;
@@ -43,7 +43,7 @@ impl PriceSource for NordpoolPriceSource {
     async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
-        area_code: &str,
+        area_code: &DeliveryArea,
     ) -> Result<PricePeriods, SourceError> {
         let request = reqwest::get(get_api_url(area_code, start_day)).await?;
         if request.status() == StatusCode::NO_CONTENT {
@@ -57,7 +57,7 @@ impl PriceSource for NordpoolPriceSource {
             // Prices are in megawatt-hours, divide by 1000 for kilowatt-hours.
             let price_nok = price
                 .entry_per_area
-                .get(area_code)
+                .get(&area_code.to_string())
                 .ok_or(SourceError::MissingForArea)?
                 / 1000f64;
 
@@ -77,7 +77,7 @@ impl PriceSource for NordpoolPriceSource {
     }
 }
 
-fn get_api_url(area_code: &str, date: DateTime<Utc>) -> String {
+fn get_api_url(area_code: &DeliveryArea, date: DateTime<Utc>) -> String {
     let url = format!(
         "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area_code}&date={}",
         utils::datetime_to_yyyy_mm_dd(date)
@@ -97,7 +97,7 @@ mod tests {
     fn test_api_url() {
         expect_that!(
             get_api_url(
-                "NO1",
+                &DeliveryArea::NO1,
                 Utc.with_ymd_and_hms(2024, 05, 04, 11, 54, 01).unwrap()
             ),
             eq(
