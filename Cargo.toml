@@ -1,7 +1,12 @@
 [package]
+authors = ["piprett"]
+description = "A robust service to fetch Norwegian electricity prices"
 edition = "2024"
 license = "MPL-2.0"
 name = "strompriser"
+publish = false
+readme = "README.md"
+repository = "https://github.com/piprett/strompriser"
 version = "0.1.3"
 
 [dependencies]
