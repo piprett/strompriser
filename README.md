@@ -26,6 +26,9 @@ cross build --target armv7-unknown-linux-musleabihf --release
 
 Try datasources in order. If a datasource is missing, try next datasource. If no datasource has it, don't push data.
 
+Timezone is generally in UTC in as much as the program as possible. In locations this is not possible, such as for calculating tax, Europe/Oslo is used instead.
+It is based on the IANA database, using the [`chrono_tz`](https://docs.rs/chrono-tz/latest/chrono_tz/) crate.
+
 ## License
 
 The Strompriser project is licensed under the [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/). This is means that in general, anyone may use the software for whatever they please.

@@ -1,0 +1,3 @@
+[env]
+# We only need Europe/Oslo for Norwegian energy prices
+CHRONO_TZ_TIMEZONE_FILTER = "Europe/Oslo"

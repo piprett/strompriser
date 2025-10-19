@@ -1,5 +1,7 @@
-use chrono::{DateTime, Datelike, Local, Timelike, Utc};
+use chrono::{DateTime, Datelike, Timelike, Utc};
+use chrono_tz::Europe::Oslo;
 
+#[derive(PartialEq, Debug)]
 pub enum EnergyTax {
     Day,
     Night,
@@ -14,18 +16,94 @@ impl EnergyTax {
     }
 
     pub fn from_datetime(datetime_utc: DateTime<Utc>) -> Self {
-        // Convert from UTC to local since the energy tax is based on local time
-        let datetime = DateTime::<Local>::from(datetime_utc);
+        // Convert from UTC to Europe/Oslo since the energy tax is based on local time
+        let datetime_oslo = datetime_utc.with_timezone(&Oslo);
 
-        match datetime.weekday() {
+        match datetime_oslo.weekday() {
             chrono::Weekday::Sat | chrono::Weekday::Sun => EnergyTax::Night,
             _ => {
-                if datetime.hour() >= 6 && datetime.hour() < 22 {
+                if datetime_oslo.hour() >= 6 && datetime_oslo.hour() < 22 {
                     EnergyTax::Day
                 } else {
                     EnergyTax::Night
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+    use googletest::prelude::*;
+
+    #[gtest]
+    fn test_saturday_is_night() {
+        expect_that!(
+            EnergyTax::from_datetime(
+                Oslo.with_ymd_and_hms(2025, 10, 18, 23, 58, 11)
+                    .unwrap()
+                    .to_utc()
+            ),
+            eq(&EnergyTax::Night)
+        );
+    }
+
+    #[gtest]
+    fn test_sunday_is_night() {
+        expect_that!(
+            EnergyTax::from_datetime(
+                Oslo.with_ymd_and_hms(2025, 10, 19, 11, 2, 1)
+                    .unwrap()
+                    .to_utc()
+            ),
+            eq(&EnergyTax::Night)
+        );
+    }
+
+    #[gtest]
+    fn test_morning_is_night() {
+        expect_that!(
+            EnergyTax::from_datetime(
+                Oslo.with_ymd_and_hms(2025, 10, 17, 5, 30, 1)
+                    .unwrap()
+                    .to_utc()
+            ),
+            eq(&EnergyTax::Night)
+        );
+    }
+
+    #[gtest]
+    fn test_evening_is_night() {
+        expect_that!(
+            EnergyTax::from_datetime(
+                Oslo.with_ymd_and_hms(2025, 10, 17, 23, 23, 23)
+                    .unwrap()
+                    .to_utc()
+            ),
+            eq(&EnergyTax::Night)
+        );
+    }
+
+    #[gtest]
+    fn test_noon_is_day() {
+        expect_that!(
+            EnergyTax::from_datetime(
+                Oslo.with_ymd_and_hms(2025, 10, 17, 12, 23, 23)
+                    .unwrap()
+                    .to_utc()
+            ),
+            eq(&EnergyTax::Day)
+        );
+    }
+
+    #[gtest]
+    fn test_converts_to_norway_tz() {
+        // 06:00 starts day time
+        expect_that!(
+            EnergyTax::from_datetime(Utc.with_ymd_and_hms(2025, 10, 17, 05, 00, 00).unwrap()),
+            eq(&EnergyTax::Day)
+        );
     }
 }
