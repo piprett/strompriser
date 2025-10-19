@@ -1,4 +1,4 @@
-use chrono::{DateTime, Days, Duration, Local, Timelike, Utc};
+use chrono::{DateTime, Days, Duration, Timelike, Utc};
 
 pub fn datetime_to_yyyy_mm_dd(date: DateTime<Utc>) -> String {
     date.format("%Y-%m-%d").to_string()
@@ -41,11 +41,6 @@ pub fn hours_between(start: &DateTime<Utc>, end: &DateTime<Utc>) -> Vec<DateTime
     }
 
     hours
-}
-
-// TODO: Testing
-pub fn utc_to_local(utc_time: &DateTime<Utc>) -> DateTime<Local> {
-    DateTime::<Local>::from(*utc_time)
 }
 
 pub fn round_to_decimals(float: f64, decimals: i32) -> f64 {
