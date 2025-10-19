@@ -179,7 +179,7 @@ pub struct PriceSourceContainer {
 impl PriceSourceContainer {
     pub fn new(name: &'static str, source: Box<dyn PriceSource>) -> Self {
         Self {
-            source: source,
+            source,
             name,
             failed_at: None,
         }
