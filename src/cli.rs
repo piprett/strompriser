@@ -50,11 +50,15 @@ mod tests {
     use googletest::prelude::*;
 
     #[gtest]
-    fn test_into_level_filter() {
+    fn test_log_level_trace_to_trace() {
         expect_that!(
             LevelFilter::from(LoggingLevel::Trace),
             eq(LevelFilter::TRACE)
         );
+    }
+
+    #[gtest]
+    fn test_log_level_none_to_off() {
         expect_that!(LevelFilter::from(LoggingLevel::None), eq(LevelFilter::OFF));
     }
 }

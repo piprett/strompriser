@@ -7,9 +7,9 @@ use std::collections::HashMap;
 use tracing::debug;
 
 #[derive(Debug)]
-pub struct NordpoolPriceSource {}
+pub struct NordPoolPriceSource {}
 
-/// The interesting fields of the API response from the NordPool DayAhead API.
+/// The interesting fields of the API response from the Nord Pool DayAhead API.
 /// The fields that aren't included:
 /// - updatedAt
 /// - market
@@ -20,36 +20,39 @@ pub struct NordpoolPriceSource {}
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[allow(unused)]
-struct NordpoolApiResponse {
+struct NordPoolApiResponse {
     #[serde(rename = "deliveryDateCET")]
     pub delivery_date: String,
     // TODO: Check for version mismatch
     pub version: u64,
     // TODO: Check for currency mismatch
     pub currency: String,
-    pub multi_area_entries: Vec<NordpoolApiMultiAreaEntry>,
+    pub multi_area_entries: Vec<NordPoolApiMultiAreaEntry>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct NordpoolApiMultiAreaEntry {
+struct NordPoolApiMultiAreaEntry {
     pub delivery_start: DateTime<Utc>,
     pub delivery_end: DateTime<Utc>,
     pub entry_per_area: HashMap<String, f64>,
 }
 
 #[async_trait::async_trait]
-impl PriceSource for NordpoolPriceSource {
+impl PriceSource for NordPoolPriceSource {
     async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
         area_code: &DeliveryArea,
     ) -> Result<PricePeriods, SourceError> {
-        let request = reqwest::get(get_api_url(area_code, start_day)).await?;
+        let url = get_api_url(area_code, start_day);
+        debug!("Nord Pool url is {url}");
+
+        let request = reqwest::get(url).await?;
         if request.status() == StatusCode::NO_CONTENT {
             Err(SourceError::MissingForDate)?
         }
-        let result = request.json::<NordpoolApiResponse>().await?;
+        let result = request.json::<NordPoolApiResponse>().await?;
 
         let mut periods = PricePeriods::default();
 
@@ -72,7 +75,7 @@ impl PriceSource for NordpoolPriceSource {
     }
 
     fn check_config(&self) -> bool {
-        // Nordpool doesn't require any config, and as such the config is always valid.
+        // Nord Pool fetcher doesn't require any config, and as such the config is always valid.
         true
     }
 }
@@ -83,7 +86,6 @@ fn get_api_url(area_code: &DeliveryArea, date: DateTime<Utc>) -> String {
         utils::datetime_to_yyyy_mm_dd(date)
     );
 
-    debug!("Nordpool url is {url}");
     url
 }
 

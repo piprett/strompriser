@@ -47,7 +47,7 @@ impl PricePeriods {
         // Value is a Vec of the price entries for that hour
         let mut prices_by_hour: HashMap<u32, Vec<f64>> = HashMap::new();
 
-        // Identify offset between UTC and local timezone delivered by Nordpool
+        // Identify offset between UTC and local timezone delivered by Nord Pool
         let first_delivery = self.0.first().unwrap().start_time;
         let last_delivery = self.0.last().unwrap().start_time;
         let timezone_offset = if first_delivery.day() != last_delivery.day() {
