@@ -1,3 +1,5 @@
+pub mod nordpool;
+
 use crate::energy_tax::EnergyTax;
 use crate::utils;
 use async_trait::async_trait;
@@ -6,8 +8,6 @@ use serde::Deserialize;
 use std::{collections::HashMap, fmt::Display};
 use thiserror::Error;
 use tracing::{debug, warn};
-
-pub mod nordpool;
 
 #[derive(Error, Debug)]
 pub enum SourceError {

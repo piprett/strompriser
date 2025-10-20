@@ -1,2 +1,2 @@
-pub mod index;
-pub mod prices;
+pub mod dashboard;
+pub mod v1;

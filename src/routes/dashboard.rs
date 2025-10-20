@@ -31,7 +31,7 @@ struct IndexTemplate {
     sources: Vec<AnonymizedSource>,
 }
 
-pub async fn index_route(State(state): State<AppState>) -> Html<String> {
+pub async fn get_dashboard(State(state): State<AppState>) -> Html<String> {
     let mut sources: Vec<AnonymizedSource> = vec![];
 
     for source in state.sources {
