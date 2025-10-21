@@ -23,7 +23,6 @@ pub struct PriceOutput {
     pub prices: Vec<f64>,
 }
 
-// TODO: consider making an area enum
 pub async fn get_prices_for_area(
     Path(area): Path<DeliveryArea>,
     State(state): State<AppState>,
@@ -47,7 +46,6 @@ pub async fn get_prices_for_area(
             };
 
             if let Some(missing) = day.missing_timeslots() {
-                // TODO: Properly format warning
                 warn!(
                     "Missing price period in 24 hour period. Missing periods: {missing:?}. Re-trying with next price source"
                 );

@@ -19,6 +19,7 @@ pub struct AppState {
 pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>, password: Option<&str>) -> Router {
     let mut r = Router::new()
         .route("/", get(routes::dashboard::get_dashboard))
+        .route("/v1", get(routes::v1::misc::instance_metadata))
         .route(
             "/v1/prices/{area}",
             get(routes::v1::prices::get_prices_for_area),

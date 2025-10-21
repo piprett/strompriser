@@ -16,7 +16,7 @@ Strompriser will attempt to bind to port 3000. If that is not possible, it will 
 
 ### Configuration
 
-- `STROMPRISER_AUTH_PASSWORD` can be used to enable HTTP Basic authentication. Username is empty.
+- `STROMPRISER_AUTH_PASSWORD` can be used to enable HTTP Basic authentication. Username is always empty.
 
 ### Compiling
 
