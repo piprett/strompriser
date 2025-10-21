@@ -14,6 +14,10 @@ The goal of Strompriser is to fetch Norwegian electricity prices, especially for
 
 Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. It is designed to be ran in Docker, in which you can re-map the port to whatever you wish.
 
+### Configuration
+
+- `STROMPRISER_AUTH_PASSWORD` can be used to enable HTTP Basic authentication. Username is empty.
+
 ### Compiling
 
 Cross-compiling to Raspberry Pi 3:

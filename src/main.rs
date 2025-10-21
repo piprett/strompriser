@@ -31,6 +31,6 @@ async fn main() {
     info!("-----------");
     info!("");
 
-    let router = configure_router(price_sources);
+    let router = configure_router(price_sources, settings.password.as_deref());
     strompriser::serve(router).await;
 }
