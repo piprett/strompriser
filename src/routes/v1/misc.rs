@@ -15,3 +15,11 @@ pub async fn instance_metadata(State(state): State<AppState>) -> Json<Stromprise
         enabled_sources: state.sources.iter().map(|v| v.name).collect(),
     })
 }
+
+pub async fn security_txt() -> &'static str {
+    "Contact: https://github.com/piprett/strompriser/security
+Expires: 2027-06-14T00:00:00.000Z
+Acknowledgments: https://github.com/piprett/strompriser/security
+Preferred-Languages: en
+Policy: https://github.com/piprett/strompriser/security"
+}

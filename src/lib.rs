@@ -21,6 +21,10 @@ pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>, password: Optio
         .route("/", get(routes::dashboard::get_dashboard))
         .route("/v1", get(routes::v1::misc::instance_metadata))
         .route(
+            "/.well-known/security.txt",
+            get(routes::v1::misc::security_txt),
+        )
+        .route(
             "/v1/prices/{area}",
             get(routes::v1::prices::get_prices_for_area),
         )
