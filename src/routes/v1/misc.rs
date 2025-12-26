@@ -23,3 +23,26 @@ Acknowledgments: https://github.com/piprett/strompriser/security
 Preferred-Languages: en
 Policy: https://github.com/piprett/strompriser/security"
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::{DateTime, Utc};
+    use googletest::prelude::*;
+    use std::collections::HashMap;
+
+    #[gtest]
+    #[tokio::test]
+    async fn security_txt_expiry() {
+        let mut entries = HashMap::new();
+
+        for line in security_txt().await.lines() {
+            let (key, value) = line.split_once(": ").unwrap();
+            entries.insert(key, value);
+        }
+
+        let expiry_str = entries.get("Expires").unwrap();
+        let expiry = expiry_str.parse::<DateTime<Utc>>().unwrap();
+        expect_that!(expiry, gt(Utc::now()));
+    }
+}

@@ -1,9 +1,6 @@
 pub mod common;
 
-use std::collections::HashMap;
-
 use axum::{body::Body, extract::Request};
-use chrono::{DateTime, Utc};
 use googletest::prelude::*;
 use reqwest::{Method, StatusCode};
 use tower::util::ServiceExt;
@@ -137,33 +134,7 @@ async fn security_txt_serves() {
         response.headers().get("Content-Type"),
         some(eq("text/plain; charset=utf-8"))
     );
-}
 
-#[gtest]
-#[tokio::test]
-async fn security_txt_expiry() {
-    let router = common::testing_setup().call().await;
-
-    let response = router
-        .oneshot(
-            Request::builder()
-                .method(Method::GET)
-                .uri("/.well-known/security.txt")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    let res = common::convert_response_str(response).await;
-    let mut entries = HashMap::new();
-
-    for line in res.lines() {
-        let (key, value) = line.split_once(": ").unwrap();
-        entries.insert(key, value);
-    }
-
-    let expiry_str = entries.get("Expires").unwrap();
-    let expiry = expiry_str.parse::<DateTime<Utc>>().unwrap();
-    assert_that!(expiry, gt(Utc::now()));
+    let converted = common::convert_response_str(response).await;
+    expect_that!(converted.len(), ge(100));
 }
