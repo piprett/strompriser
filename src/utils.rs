@@ -58,6 +58,8 @@ mod tests {
     use chrono::{Datelike, TimeZone};
     use googletest::prelude::*;
 
+    // yyyy_mm_dd
+
     #[gtest]
     fn test_yyyy_mm_dd() {
         expect_that!(
@@ -79,6 +81,8 @@ mod tests {
         );
     }
 
+    // start_of_hour
+
     #[gtest]
     fn test_start_of_hour() {
         expect_that!(
@@ -94,6 +98,8 @@ mod tests {
             eq(Utc.with_ymd_and_hms(2027, 12, 24, 22, 0, 0).unwrap())
         )
     }
+
+    // start_of_day
 
     #[gtest]
     fn test_start_of_day() {
@@ -111,6 +117,8 @@ mod tests {
         )
     }
 
+    // get_dates
+
     // TODO: Emulate now time for repeatable tests
     #[gtest]
     fn test_get_dates() {
@@ -120,6 +128,8 @@ mod tests {
         expect_that!(now.day(), eq(dates.0.day()));
         expect_that!(now.day() + 1, eq(dates.1.day()))
     }
+
+    // hours_between
 
     #[gtest]
     fn test_hours_between_same_hour() {
@@ -168,15 +178,65 @@ mod tests {
         );
     }
 
+    // round_to_decimals
+
     #[gtest]
-    fn test_round_to_decimals() {
-        expect_that!(round_to_decimals(10.0, 2), eq(10.0));
-        expect_that!(round_to_decimals(12.2, 12), eq(12.2));
-        expect_that!(round_to_decimals(12.0005, 3), eq(12.001));
-        expect_that!(round_to_decimals(-2.0, 0), eq(-2.0));
-        expect_that!(round_to_decimals(-2.49, 0), eq(-2.0));
-        expect_that!(round_to_decimals(-2.5, 0), eq(-3.0));
+    fn test_round_to_decimals_positive() {
+        expect_that!(round_to_decimals(4.49, 1), eq(4.5));
+        expect_that!(round_to_decimals(2.1239, 2), eq(2.12));
+        expect_that!(round_to_decimals(5.92553935, 3), eq(5.926));
     }
+
+    #[gtest]
+    fn test_round_to_decimals_negative() {
+        expect_that!(round_to_decimals(-4.49, 1), eq(-4.5));
+        expect_that!(round_to_decimals(-2.1239, 2), eq(-2.12));
+        expect_that!(round_to_decimals(-5.92553935, 3), eq(-5.926));
+    }
+
+    #[gtest]
+    fn test_round_to_decimals_no_decimals_positive() {
+        expect_that!(round_to_decimals(2.0, 0), eq(2.0));
+        expect_that!(round_to_decimals(4.49, 0), eq(4.0));
+        expect_that!(round_to_decimals(5.5, 0), eq(6.0));
+    }
+
+    #[gtest]
+    fn test_round_to_decimals_no_decimals_negative() {
+        expect_that!(round_to_decimals(-2.0, 0), eq(-2.0));
+        expect_that!(round_to_decimals(-4.49, 0), eq(-4.0));
+        expect_that!(round_to_decimals(-5.5, 0), eq(-6.0));
+    }
+
+    #[gtest]
+    fn test_round_to_decimals_too_few_positive() {
+        expect_that!(round_to_decimals(2.1, 3), eq(2.1));
+        expect_that!(round_to_decimals(4.2352, 5), eq(4.2352));
+        expect_that!(round_to_decimals(5.5, 99), eq(5.5));
+    }
+
+    #[gtest]
+    fn test_round_to_decimals_too_few_negative() {
+        expect_that!(round_to_decimals(-2.1, 3), eq(-2.1));
+        expect_that!(round_to_decimals(-4.2352, 5), eq(-4.2352));
+        expect_that!(round_to_decimals(-5.5, 99), eq(-5.5));
+    }
+
+    #[gtest]
+    fn test_round_to_decimals_perfect_positive() {
+        expect_that!(round_to_decimals(9.9, 1), eq(9.9));
+        expect_that!(round_to_decimals(9.73522, 5), eq(9.73522));
+        expect_that!(round_to_decimals(5.5555555, 7), eq(5.5555555));
+    }
+
+    #[gtest]
+    fn test_round_to_decimals_perfect_negative() {
+        expect_that!(round_to_decimals(-9.9, 1), eq(-9.9));
+        expect_that!(round_to_decimals(-9.73522, 5), eq(-9.73522));
+        expect_that!(round_to_decimals(-5.5555555, 7), eq(-5.5555555));
+    }
+
+    // average_f64_vec
 
     #[gtest]
     fn test_average_f64_vec_whole() {
@@ -189,5 +249,18 @@ mod tests {
     fn test_average_f64_vec_decimal() {
         expect_that!(average_f64_vec(vec![10.2, 10.25]), eq(10.225));
         expect_that!(average_f64_vec(vec![-100.5, 20.5]), eq(-40.0));
+        // near matcher due to very marginal rust division error
+        expect_that!(
+            average_f64_vec(vec![-100.5, 20.5, -2.2]),
+            near(-27.4, 0.00000000001)
+        );
+    }
+
+    #[gtest]
+    fn test_average_f64_vec_single_entry() {
+        expect_that!(average_f64_vec(vec![10.0]), eq(10.0));
+        expect_that!(average_f64_vec(vec![100.23]), eq(100.23));
+        expect_that!(average_f64_vec(vec![-10.95]), eq(-10.95));
+        expect_that!(average_f64_vec(vec![-999.55]), eq(-999.55));
     }
 }
