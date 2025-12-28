@@ -1,3 +1,5 @@
+//! Strompriser is a robust microservice to fetch and process Norwegian electricity prices.
+
 #![forbid(unsafe_code)]
 
 pub mod cli;
@@ -40,7 +42,7 @@ pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>, password: Optio
 pub async fn serve(router: Router) {
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
         .await
-        .expect("Unable to bind to :3000. Is the port in use?");
+        .expect("Unable to bind to :3000. Is the port already in use by a different process?");
 
     // axum::serve will never return, and thus will never be Result::Err. As such, we can safely unwrap.
     axum::serve(listener, router).await.unwrap();
