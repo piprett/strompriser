@@ -1,6 +1,6 @@
 [profile.default]
 fail-fast = {max-fail = 5}
-failure-output = "immediate-final"
+failure-output = "final"
 final-status-level = "slow"
 global-timeout = "90s"
 slow-timeout = {period = "2s", terminate-after = 3}
