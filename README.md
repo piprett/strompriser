@@ -1,22 +1,15 @@
 <h1 align="center"> Strompriser </h1>
-<p align="center">A robust service to fetch Norwegian electricity prices.</p>
+<p align="center">Strompriser is a robust microservice to fetch and process Norwegian electricity prices.</p>
 
-## Goals
+The goal of Strompriser is to be a robust microservice to fetch and process Norwegian electricity prices, particularily for homemade smarthome systems. The day-ahead price data can for example be used to optimize energy usage to the cheapest hours.
 
-The goal of Strompriser is to fetch Norwegian electricity prices, especially for use in smarthomes, with a focus on being robust.
+The upstream APIs used for prices have historically been unreliable for personal use. To solve this, Strompriser has support for multiple price sources, with automatic fail-over. It supports [Nord Pool](https://www.nordpoolgroup.com/) with and without API key, and [ENTSO-E](https://transparency.entsoe.eu/) with API key. The collected market data must then be processed to a universal data structure, currency, and timezone. [Norges Bank's API](https://app.norges-bank.no/query/index.html#/no/currency?currency=EUR) is used to convert from Euros to Norwegian Kroner. Strompriser always delivers prices in NOK/kWh.
 
-**Supported price sources:**
-
-- Nord Pool
-- ENTSO-E (API key required)
+Strompriser exposes an HTTP API for other applications to receieve the processed data from. The API responses are in JSON and easy to work with. The exposed API is versioned, and no breaking changes will be pushed to existing versions. No authentication is implemented in Strompriser itself as there are numerous methods of authentication. This is trivial for users to implement using reverse proxies. Authentication would add unnecessary complexity to the software. There is also no graphical user interface implemented due to the scope of the project. Complexity could directly reduce the robustness of the service, undermining the initial goal. These scope constraints are similar to those of microservices.
 
 ## Deployment
 
-Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. It is designed to be ran in Docker, in which you can re-map the port to whatever you wish.
-
-### Configuration
-
-- `STROMPRISER_AUTH_PASSWORD` can be used to enable HTTP Basic authentication. Username is always empty.
+Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. The software is designed to be ran inside virtual or containerized environments like Docker, which allow re-mapping the port.
 
 ### Compiling
 
@@ -30,8 +23,7 @@ cross build --target armv7-unknown-linux-musleabihf --release
 
 Try datasources in order. If a datasource is missing, try next datasource. If no datasource has it, don't push data.
 
-Timezone is generally in UTC in as much as the program as possible. In locations this is not possible, such as for calculating tax, Europe/Oslo is used instead.
-It is based on the IANA database, using the [`chrono_tz`](https://docs.rs/chrono-tz/latest/chrono_tz/) crate.
+Timezone is generally in UTC in as much as the program as possible. In locations this is not possible, such as for calculating tax, Europe/Oslo is used instead. It is based on the IANA database using the [`chrono_tz`](https://docs.rs/chrono-tz/latest/chrono_tz/) crate. During compilation it is made sure that only Norwegian timezones are compiled.
 
 ## Testing
 
@@ -39,6 +31,6 @@ To ensure a robust and consistent experience with as few bugs as possible, Strom
 
 A combination of unit tests and integrations tests is used. The unit tests test a standalone function or piece of code. These tests are located in the bottom of sourcecode files. The most important tests are the integration tests, these test the software in action, what _actually_ happens. Integration tests are located in the `/test` folder of the project.
 
-## License
+## Contributions and licensing
 
-The Strompriser project is licensed under the [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/). This is means that in general, anyone may use the software for whatever they please.
+Strompriser is primarily designed to fit the creator's requirements. Issues and bug reports are welcome. Code contributions too are welcome, however beware of the scope of the project. The project is licensed under the [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/). This is means that in general, anyone may use the software for whatever they please, with attribution. It also means that anyone is permitted to fork the project and make adjustments as they see fit.
