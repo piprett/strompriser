@@ -11,15 +11,14 @@ pub mod utils;
 use crate::sources::PriceSourceContainer;
 use axum::{Router, routing::get};
 use std::sync::Arc;
-use tower_http::validate_request::ValidateRequestHeaderLayer;
 
 #[derive(Clone)]
 pub struct AppState {
     sources: Vec<Arc<PriceSourceContainer>>,
 }
 
-pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>, password: Option<&str>) -> Router {
-    let mut r = Router::new()
+pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>) -> Router {
+    Router::new()
         .route("/", get(routes::dashboard::get_dashboard))
         .route("/v1", get(routes::v1::misc::instance_metadata))
         .route(
@@ -30,13 +29,7 @@ pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>, password: Optio
             "/v1/prices/{area}",
             get(routes::v1::prices::get_prices_for_area),
         )
-        .with_state(AppState { sources });
-
-    if let Some(pw) = password {
-        r = r.layer(ValidateRequestHeaderLayer::basic("", pw));
-    };
-
-    r
+        .with_state(AppState { sources })
 }
 
 pub async fn serve(router: Router) {

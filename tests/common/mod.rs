@@ -2,8 +2,8 @@ use axum::{Router, response::Response};
 use strompriser::configure_router;
 
 #[bon::builder]
-pub async fn testing_setup(password: Option<&str>) -> Router {
-    configure_router(vec![], password)
+pub async fn testing_setup() -> Router {
+    configure_router(vec![])
 }
 
 pub async fn convert_response_str(response: Response) -> String {

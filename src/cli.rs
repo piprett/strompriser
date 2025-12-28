@@ -30,15 +30,10 @@ pub struct Cli {
     /// Optional logging level to use. Default is info
     #[arg(short, long, env = "STROMPRISER_LOGGING_LEVEL")]
     pub logging: Option<LoggingLevel>,
-
-    /// Optional password to require for interacting with the API
-    #[arg(long, env = "STROMPRISER_AUTH_PASSWORD")]
-    pub password: Option<String>,
 }
 
 pub struct Settings {
     pub logging: LoggingLevel,
-    pub password: Option<String>,
 }
 
 pub fn get_settings() -> Settings {
@@ -46,7 +41,6 @@ pub fn get_settings() -> Settings {
 
     Settings {
         logging: cli.logging.unwrap_or(LoggingLevel::Info),
-        password: cli.password,
     }
 }
 
