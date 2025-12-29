@@ -1,15 +1,27 @@
 <h1 align="center"> Strompriser </h1>
 <p align="center">Strompriser is a robust microservice to fetch and process Norwegian electricity prices.</p>
 
-The goal of Strompriser is to be a robust microservice to fetch and process Norwegian electricity prices, particularily for homemade smarthome systems. The day-ahead price data can for example be used to optimize energy usage to the cheapest hours. Users of Home Assistant or those outside of Norway, might be better of using the [ge-spot](https://github.com/enoch85/ge-spot) project. It has the same relibability features, and also integrates with Home Assistant and is not specific to Norway.
+The goal of Strompriser is to be a robust microservice to fetch and process Norwegian electricity prices, particularily for homemade smarthome systems. The day-ahead price data can for example be used to optimize energy usage to the cheapest hours. Users of Home Assistant or those outside of Norway, might be better of using the [ge-spot](https://github.com/enoch85/ge-spot) project. It has the same relibability features, but also integrates with Home Assistant and is not specific to Norway.
 
 The upstream APIs used for prices have historically been unreliable for personal use. To solve this, Strompriser has support for multiple price sources, with automatic fail-over. It supports [Nord Pool](https://www.nordpoolgroup.com/) with and without API key, and [ENTSO-E](https://transparency.entsoe.eu/) with API key. The collected market data must then be processed to a universal data structure, currency, and timezone. [Norges Bank's API](https://app.norges-bank.no/query/index.html#/no/currency?currency=EUR) is used to convert from Euros to Norwegian Kroner. Strompriser always delivers prices in NOK/kWh.
 
 Strompriser exposes an HTTP API for other applications to receieve the processed data from. The API responses are in JSON and easy to work with. The exposed API is versioned, and no breaking changes will be pushed to existing versions. No authentication is implemented in Strompriser itself as there are numerous methods of authentication. This is trivial for users to implement using reverse proxies. Authentication would add unnecessary complexity to the software. There is also no graphical user interface implemented due to the scope of the project. Complexity could directly reduce the robustness of the service, undermining the initial goal. These scope constraints are similar to those of microservices.
 
+## Taxes and fees
+
+There are several taxes and fees in electricity costs. These are regularily updated, so configuration options let the user change them.
+
+1. Electricity price
+2. Fees
+   - ENOVA-fee ("ENOVA-avgift)
+   - Energy tax ("Energiledd")
+   - Consumption tax ("Forbruksavgift")
+3. VAT ("mva")
+   - Not in `NO4`
+
 ## Deployment
 
-Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. The software is designed to be ran inside virtual or containerized environments like Docker, which allow re-mapping the port.
+Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. The software is designed to be ran inside virtual or containerized environments like Docker, which allows re-mapping the port.
 
 ### Compiling
 
