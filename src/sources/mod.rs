@@ -1,11 +1,9 @@
 pub mod nordpool;
 
-use crate::energy_tax::EnergyTax;
-use crate::utils;
+use crate::{core::delivery_area::DeliveryArea, energy_tax::EnergyTax, utils};
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
-use serde::Deserialize;
-use std::{collections::HashMap, fmt::Display};
+use std::collections::HashMap;
 use thiserror::Error;
 use tracing::{debug, warn};
 
@@ -183,26 +181,5 @@ impl PriceSourceContainer {
             name,
             failed_at: None,
         }
-    }
-}
-
-#[derive(Deserialize)]
-pub enum DeliveryArea {
-    NO1,
-    NO2,
-    NO3,
-    NO4,
-    NO5,
-}
-
-impl Display for DeliveryArea {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            DeliveryArea::NO1 => "NO1",
-            DeliveryArea::NO2 => "NO2",
-            DeliveryArea::NO3 => "NO3",
-            DeliveryArea::NO4 => "NO4",
-            DeliveryArea::NO5 => "NO5",
-        })
     }
 }

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cli;
+pub mod core;
 pub mod energy_tax;
 pub mod routes;
 pub mod sources;
