@@ -2,6 +2,7 @@ use serde::Deserialize;
 use std::fmt::Display;
 
 /// The Norwegian bidding zones named by their display names.
+/// Prices vary between the different zones.
 #[derive(Deserialize)]
 pub enum DeliveryArea {
     NO1,
@@ -11,10 +12,10 @@ pub enum DeliveryArea {
     NO5,
 }
 
-// Mapped from https://www.entsoe.eu/data/energy-identification-codes-eic/eic-approved-codes/
 impl DeliveryArea {
     /// Converts the DeliveryArea to an Energy Identification Code (EIC) string.
-    // Useful for interacting with the ENTSO-E API
+    // Useful for interacting with the ENTSO-E API.
+    // Mapped from https://www.entsoe.eu/data/energy-identification-codes-eic/eic-approved-codes/.
     pub fn to_eic(&self) -> String {
         match self {
             DeliveryArea::NO1 => "10YNO-1--------2",
@@ -27,6 +28,8 @@ impl DeliveryArea {
     }
 }
 
+// Implements fmt::Display which displays the display name, which is also the enum key.
+// Used for interactions with the Nord Pool APIs.
 impl Display for DeliveryArea {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
