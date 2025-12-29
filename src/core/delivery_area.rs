@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use std::fmt::Display;
 
+/// The Norwegian bidding zones named by their display names.
 #[derive(Deserialize)]
 pub enum DeliveryArea {
     NO1,
@@ -8,6 +9,22 @@ pub enum DeliveryArea {
     NO3,
     NO4,
     NO5,
+}
+
+// Mapped from https://www.entsoe.eu/data/energy-identification-codes-eic/eic-approved-codes/
+impl DeliveryArea {
+    /// Converts the DeliveryArea to an Energy Identification Code (EIC) string.
+    // Useful for interacting with the ENTSO-E API
+    pub fn to_eic(&self) -> String {
+        match self {
+            DeliveryArea::NO1 => "10YNO-1--------2",
+            DeliveryArea::NO2 => "10YNO-2--------T",
+            DeliveryArea::NO3 => "10YNO-3--------J",
+            DeliveryArea::NO4 => "10YNO-4--------9",
+            DeliveryArea::NO5 => "10Y1001A1001A48H",
+        }
+        .to_string()
+    }
 }
 
 impl Display for DeliveryArea {
@@ -19,5 +36,66 @@ impl Display for DeliveryArea {
             DeliveryArea::NO4 => "NO4",
             DeliveryArea::NO5 => "NO5",
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use googletest::prelude::*;
+    use std::collections::HashSet;
+
+    // Rust has no simple way to loop enums
+    const DELIVERY_AREAS: [DeliveryArea; 5] = [
+        DeliveryArea::NO1,
+        DeliveryArea::NO2,
+        DeliveryArea::NO3,
+        DeliveryArea::NO4,
+        DeliveryArea::NO5,
+    ];
+
+    // Tests the display name against the expected structures from the reference manual.
+    // See page 16: https://eepublicdownloads.entsoe.eu/clean-documents/EDI/Library/EIC_Reference_Manual_Release_5_5.pdf
+    #[gtest]
+    fn test_delivery_area_display_name_structure() {
+        for delivery_area in DELIVERY_AREAS {
+            // Between 1..16 characters of A-Z, 0-9, +-_
+            expect_that!(
+                delivery_area.to_string(),
+                matches_regex("[A-Z0-9+_-]{1,16}")
+            );
+        }
+    }
+
+    // Tests EIC against the expected structures from the reference manual.
+    #[gtest]
+    fn test_delivery_area_eic_structure() {
+        for delivery_area in DELIVERY_AREAS {
+            // ENTSO-E LIO number (10), object type area (Y)
+            // 16 chars of A-Z, 0-9, - (this includes the checksum)
+            expect_that!(delivery_area.to_eic(), matches_regex("10Y[A-Z0-9-]{13}"));
+
+            // TODO? Checksum (last character) could be calculated
+        }
+    }
+
+    #[gtest]
+    fn test_delivery_area_eic_unique() {
+        let unique_count = DELIVERY_AREAS
+            .into_iter()
+            .map(|v| v.to_eic())
+            .collect::<HashSet<_>>()
+            .len();
+
+        expect_that!(unique_count, eq(DELIVERY_AREAS.len()));
+    }
+
+    // Make sure that the DELIVERY_AREAS constant is updated
+    #[gtest]
+    fn test_delivery_areas_constant_length() {
+        expect_that!(
+            std::mem::variant_count::<DeliveryArea>(),
+            eq(DELIVERY_AREAS.len())
+        );
     }
 }

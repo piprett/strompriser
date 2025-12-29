@@ -1,6 +1,8 @@
 //! Strompriser is a robust microservice to fetch and process Norwegian electricity prices.
 
 #![forbid(unsafe_code)]
+// Enable unstable feature for easier testing (https://github.com/rust-lang/rust/issues/73662)
+#![feature(variant_count)]
 
 pub mod cli;
 pub mod core;
