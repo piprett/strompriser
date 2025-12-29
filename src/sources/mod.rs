@@ -1,6 +1,6 @@
 pub mod nordpool;
 
-use crate::{core::delivery_area::DeliveryArea, energy_tax::EnergyTax, utils};
+use crate::{core::delivery_area::DeliveryArea, core::fees::EnergyTax, utils};
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
 use std::collections::HashMap;
