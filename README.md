@@ -13,7 +13,6 @@ There are several taxes and fees in electricity costs. These are regularily upda
 
 1. Electricity price
 2. Fees
-   - ENOVA-fee ("ENOVA-avgift)
    - Energy tax ("Energiledd")
    - Consumption tax ("Forbruksavgift")
 3. VAT ("mva")

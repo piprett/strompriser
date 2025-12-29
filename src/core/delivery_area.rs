@@ -3,7 +3,7 @@ use std::fmt::Display;
 
 /// The Norwegian bidding zones named by their display names.
 /// Prices vary between the different zones.
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 pub enum DeliveryArea {
     NO1,
     NO2,

@@ -1,6 +1,6 @@
 pub mod nordpool;
 
-use crate::{core::delivery_area::DeliveryArea, core::fees::EnergyTax, utils};
+use crate::{core::delivery_area::DeliveryArea, utils};
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Duration, Timelike, Utc};
 use std::collections::HashMap;
@@ -27,13 +27,6 @@ pub struct PriceEntry {
     pub start_time: DateTime<Utc>,
     pub end_time: DateTime<Utc>,
     pub price_nok: f64,
-}
-
-impl PriceEntry {
-    pub fn taxify_mut(&mut self) {
-        self.price_nok *= 1.25; // 25% moms
-        self.price_nok += EnergyTax::from_datetime(self.start_time).get_price();
-    }
 }
 
 #[derive(Default, Debug)]
@@ -100,8 +93,8 @@ impl PricePeriods {
         Ok(hours)
     }
 
-    pub fn taxify_mut(&mut self) {
-        self.0.iter_mut().for_each(|v| v.taxify_mut());
+    pub fn taxify_mut(&mut self, area: &DeliveryArea) {
+        self.0.iter_mut().for_each(|v| v.add_fees_mut(area));
     }
 
     /// Returns the list of missing timeslots in the 24h period starting from `start`.
