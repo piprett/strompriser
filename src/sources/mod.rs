@@ -29,8 +29,8 @@ pub struct PriceEntry {
     pub price_nok: f64,
 }
 
-#[derive(Default, Debug)]
-pub struct PricePeriods(Vec<PriceEntry>);
+#[derive(Default, Debug, Clone)]
+pub struct PricePeriods(pub Vec<PriceEntry>);
 
 impl PricePeriods {
     pub fn to_price_by_hour(&self) -> Result<Vec<f64>, SourceError> {
@@ -91,10 +91,6 @@ impl PricePeriods {
         }
 
         Ok(hours)
-    }
-
-    pub fn taxify_mut(&mut self, area: &DeliveryArea) {
-        self.0.iter_mut().for_each(|v| v.add_fees_mut(area));
     }
 
     /// Returns the list of missing timeslots in the 24h period starting from `start`.

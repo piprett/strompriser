@@ -4,7 +4,7 @@ use chrono_tz::Europe::Oslo;
 
 // As of 2026, 0,0713NOK/kWh (7,13 cents)
 const CONSUMPTION_TAX: f64 = 0.0713;
-// 25% VAT on all goods → 1.25 × price
+// 25% VAT on everything including other fees → 1.25 × price
 const VAT_MULTIPLIER: f64 = 1.25;
 
 // "Energiledd"
@@ -56,10 +56,18 @@ impl crate::sources::PriceEntry {
     }
 }
 
+impl crate::sources::PricePeriods {
+    pub fn add_fees_mut(&mut self, delivery_area: &DeliveryArea) {
+        self.0
+            .iter_mut()
+            .for_each(|v| v.add_fees_mut(delivery_area));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sources::PriceEntry;
+    use crate::sources::{PriceEntry, PricePeriods};
     use chrono::TimeZone;
     use googletest::prelude::*;
 
@@ -139,6 +147,64 @@ mod tests {
         night.add_fees_mut(&DeliveryArea::NO3);
 
         expect_that!(day.price_nok, eq(night.price_nok));
+    }
+
+    #[gtest]
+    fn test_price_periods_updates() {
+        let day = PriceEntry {
+            price_nok: 1.2,
+            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
+            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+        };
+        let night = PriceEntry {
+            price_nok: 1.2,
+            start_time: Utc.with_ymd_and_hms(2025, 10, 18, 3, 00, 00).unwrap(),
+            end_time: Utc.with_ymd_and_hms(2025, 10, 18, 4, 00, 00).unwrap(),
+        };
+        let mut periods = PricePeriods(vec![day.clone(), night.clone()]);
+
+        periods.add_fees_mut(&DeliveryArea::NO5);
+
+        expect_that!(periods.0[0].price_nok, gt(day.price_nok));
+        expect_that!(periods.0[0].price_nok, gt(periods.0[1].price_nok));
+        expect_that!(periods.0[1].price_nok, gt(night.price_nok));
+    }
+
+    #[gtest]
+    fn test_price_periods_no4_cheaper() {
+        let mut periods_no1 = PricePeriods(vec![PriceEntry {
+            price_nok: 1.2,
+            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
+            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+        }]);
+        let mut periods_no4 = periods_no1.clone();
+
+        periods_no1.add_fees_mut(&DeliveryArea::NO1);
+        periods_no4.add_fees_mut(&DeliveryArea::NO4);
+
+        expect_that!(periods_no1.0[0].price_nok, gt(periods_no4.0[0].price_nok));
+    }
+
+    #[gtest]
+    fn test_price_periods_vs_price_entry() {
+        let mut entry = PriceEntry {
+            price_nok: 1.2,
+            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
+            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+        };
+        let mut periods = PricePeriods(vec![entry.clone()]);
+
+        periods.add_fees_mut(&DeliveryArea::NO1);
+        entry.add_fees_mut(&DeliveryArea::NO1);
+
+        expect_that!(periods.0[0].price_nok, eq(entry.price_nok));
+    }
+
+    #[gtest]
+    fn test_price_periods_empty() {
+        let mut periods = PricePeriods(vec![]);
+        periods.add_fees_mut(&DeliveryArea::NO3);
+        expect_that!(periods.0, len(eq(0)));
     }
 
     #[gtest]

@@ -52,7 +52,7 @@ pub async fn get_prices_for_area(
                 continue;
             }
 
-            day.taxify_mut(&area);
+            day.add_fees_mut(&area);
 
             // Should never error due to `day.is_complete()`.
             prices.append(&mut day.to_price_by_hour().unwrap());
