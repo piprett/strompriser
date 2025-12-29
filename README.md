@@ -1,7 +1,7 @@
 <h1 align="center"> Strompriser </h1>
 <p align="center">Strompriser is a robust microservice to fetch and process Norwegian electricity prices.</p>
 
-The goal of Strompriser is to be a robust microservice to fetch and process Norwegian electricity prices, particularily for homemade smarthome systems. The day-ahead price data can for example be used to optimize energy usage to the cheapest hours.
+The goal of Strompriser is to be a robust microservice to fetch and process Norwegian electricity prices, particularily for homemade smarthome systems. The day-ahead price data can for example be used to optimize energy usage to the cheapest hours. Users of Home Assistant or those outside of Norway, might be better of using the [ge-spot](https://github.com/enoch85/ge-spot) project. It has the same relibability features, and also integrates with Home Assistant and is not specific to Norway.
 
 The upstream APIs used for prices have historically been unreliable for personal use. To solve this, Strompriser has support for multiple price sources, with automatic fail-over. It supports [Nord Pool](https://www.nordpoolgroup.com/) with and without API key, and [ENTSO-E](https://transparency.entsoe.eu/) with API key. The collected market data must then be processed to a universal data structure, currency, and timezone. [Norges Bank's API](https://app.norges-bank.no/query/index.html#/no/currency?currency=EUR) is used to convert from Euros to Norwegian Kroner. Strompriser always delivers prices in NOK/kWh.
 
