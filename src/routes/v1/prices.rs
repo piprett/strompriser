@@ -18,7 +18,7 @@ pub struct PriceOutput {
     #[serde(rename = "timestamp2")]
     pub day2: String,
 
-    /// Vector containing exactly 48 floats representing NOK price of the hour.
+    /// Vector containing exactly 48 floats representing NOK/kWh price of the hour.
     /// The first entry is 00:00 → 01:00 during UTC based on day1
     pub prices: Vec<f64>,
 }
@@ -35,7 +35,7 @@ pub async fn get_prices_for_area(
         for price_source in &state.sources {
             info!("Fetching prices using {}", price_source.name);
 
-            let mut day = match price_source.source.price_periods_24h(*day, &area).await {
+            let day = match price_source.source.price_periods_24h(*day, area).await {
                 Ok(today) => today,
                 Err(err) => {
                     warn!(
@@ -52,10 +52,10 @@ pub async fn get_prices_for_area(
                 continue;
             }
 
-            day.add_fees_mut(&area);
+            let day_taxed = state.fee_config.add_fees(&day, area);
 
             // Should never error due to `day.is_complete()`.
-            prices.append(&mut day.to_price_by_hour().unwrap());
+            prices.append(&mut day_taxed.to_price_by_hour().unwrap());
             break;
         }
     }

@@ -10,16 +10,17 @@ pub mod routes;
 pub mod sources;
 pub mod utils;
 
-use crate::sources::PriceSourceContainer;
+use crate::{core::fees::FeeConfig, sources::PriceSourceContainer};
 use axum::{Router, routing::get};
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct AppState {
-    sources: Vec<Arc<PriceSourceContainer>>,
+    pub sources: Vec<Arc<PriceSourceContainer>>,
+    pub fee_config: Arc<FeeConfig>,
 }
 
-pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>) -> Router {
+pub fn configure_router(app_state: AppState) -> Router {
     Router::new()
         .route("/", get(routes::dashboard::get_dashboard))
         .route("/v1", get(routes::v1::misc::instance_metadata))
@@ -31,7 +32,7 @@ pub fn configure_router(sources: Vec<Arc<PriceSourceContainer>>) -> Router {
             "/v1/prices/{area}",
             get(routes::v1::prices::get_prices_for_area),
         )
-        .with_state(AppState { sources })
+        .with_state(app_state)
 }
 
 pub async fn serve(router: Router) {

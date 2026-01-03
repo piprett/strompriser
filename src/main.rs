@@ -1,7 +1,8 @@
 use dotenvy::dotenv;
 use std::sync::Arc;
 use strompriser::{
-    cli, configure_router,
+    AppState, cli, configure_router,
+    core::fees::FeeConfig,
     sources::{PriceSourceContainer, nordpool::NordPoolPriceSource},
 };
 use tracing::info;
@@ -28,9 +29,24 @@ async fn main() {
         info!("  → {}", price_source.name);
     }
     info!("");
+    info!("Fees and taxes:");
+    info!("  → Energy tax day:\t{}\tNOK/kWh", settings.energy_tax_day);
+    info!(
+        "  → Energy tax night:\t{}\tNOK/kWh",
+        settings.energy_tax_night
+    );
+    info!("");
     info!("-----------");
     info!("");
 
-    let router = configure_router(price_sources);
+    let state = AppState {
+        sources: price_sources,
+        fee_config: Arc::new(FeeConfig {
+            energy_tax_day: settings.energy_tax_day,
+            energy_tax_night: settings.energy_tax_night,
+        }),
+    };
+
+    let router = configure_router(state);
     strompriser::serve(router).await;
 }

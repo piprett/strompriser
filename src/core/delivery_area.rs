@@ -3,7 +3,7 @@ use std::fmt::Display;
 
 /// The Norwegian bidding zones named by their display names.
 /// Prices vary between the different zones.
-#[derive(Deserialize, PartialEq)]
+#[derive(Deserialize, Copy, Clone, PartialEq, Eq)]
 pub enum DeliveryArea {
     NO1,
     NO2,
@@ -25,6 +25,12 @@ impl DeliveryArea {
             DeliveryArea::NO5 => "10Y1001A1001A48H",
         }
         .to_string()
+    }
+
+    /// Determines if Value-Added-Tax (VAT) must be paid in the delivery area.
+    pub fn has_vat(&self) -> bool {
+        // Only NO4 is excluded VAT.
+        *self != DeliveryArea::NO4
     }
 }
 
@@ -100,5 +106,15 @@ mod tests {
             std::mem::variant_count::<DeliveryArea>(),
             eq(DELIVERY_AREAS.len())
         );
+    }
+
+    // Only NO4 is excluded VAT
+    #[gtest]
+    fn test_has_vat_all_except_no4() {
+        expect_that!(DeliveryArea::NO1.has_vat(), eq(true));
+        expect_that!(DeliveryArea::NO2.has_vat(), eq(true));
+        expect_that!(DeliveryArea::NO3.has_vat(), eq(true));
+        expect_that!(DeliveryArea::NO4.has_vat(), eq(false));
+        expect_that!(DeliveryArea::NO5.has_vat(), eq(true));
     }
 }

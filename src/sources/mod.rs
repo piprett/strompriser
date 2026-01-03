@@ -143,13 +143,19 @@ impl PricePeriods {
     }
 }
 
+impl FromIterator<PriceEntry> for PricePeriods {
+    fn from_iter<T: IntoIterator<Item = PriceEntry>>(iter: T) -> Self {
+        PricePeriods(iter.into_iter().collect())
+    }
+}
+
 #[async_trait]
 pub trait PriceSource: Send + Sync {
     /// Fetches price periods for the day of the datetime, from midnight to midnight of the next day.
     async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
-        area_code: &DeliveryArea,
+        area_code: DeliveryArea,
     ) -> Result<PricePeriods, SourceError>;
 
     /// Validates if the source configuration is valid.

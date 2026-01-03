@@ -43,7 +43,7 @@ impl PriceSource for NordPoolPriceSource {
     async fn price_periods_24h(
         &self,
         start_day: DateTime<Utc>,
-        area_code: &DeliveryArea,
+        area_code: DeliveryArea,
     ) -> Result<PricePeriods, SourceError> {
         let url = get_api_url(area_code, start_day);
         debug!("Nord Pool url is {url}");
@@ -80,7 +80,7 @@ impl PriceSource for NordPoolPriceSource {
     }
 }
 
-fn get_api_url(area_code: &DeliveryArea, date: DateTime<Utc>) -> String {
+fn get_api_url(area_code: DeliveryArea, date: DateTime<Utc>) -> String {
     let url = format!(
         "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area_code}&date={}",
         utils::datetime_to_yyyy_mm_dd(date)
@@ -99,7 +99,7 @@ mod tests {
     fn test_api_url() {
         expect_that!(
             get_api_url(
-                &DeliveryArea::NO1,
+                DeliveryArea::NO1,
                 Utc.with_ymd_and_hms(2024, 05, 04, 11, 54, 01).unwrap()
             ),
             eq(

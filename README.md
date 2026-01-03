@@ -9,7 +9,7 @@ Strompriser exposes an HTTP API for other applications to receieve the processed
 
 ## Taxes and fees
 
-There are several taxes and fees in electricity costs. These are regularily updated, so configuration options let the user change them.
+There are several taxes and fees in electricity costs. These are regularily updated, so configuration options let the user change them without updating the software.
 
 1. Electricity price
 2. Fees
@@ -29,6 +29,15 @@ Cross-compiling to Raspberry Pi 3:
 ```bash
 cross build --target armv7-unknown-linux-musleabihf --release
 ```
+
+### Configuration
+
+Configure Strompriser using environment variables or CLI options. Environment variables are recommended.
+
+| Name                          | Environment variable           | Value type    |
+| ----------------------------- | ------------------------------ | ------------- |
+| Energy tax daytime override   | `STROMPRISER_ENERGY_TAX_DAY`   | Float NOK/kWh |
+| Energy tax nighttime override | `STROMPRISER_ENERGY_TAX_NIGHT` | Float NOK/kWh |
 
 ## Design decisions
 

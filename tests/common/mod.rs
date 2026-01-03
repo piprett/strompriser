@@ -1,9 +1,13 @@
 use axum::{Router, response::Response};
-use strompriser::configure_router;
+use std::sync::Arc;
+use strompriser::{AppState, configure_router, core::fees::FeeConfig};
 
 #[bon::builder]
 pub async fn testing_setup() -> Router {
-    configure_router(vec![])
+    configure_router(AppState {
+        sources: vec![],
+        fee_config: Arc::new(FeeConfig::default()),
+    })
 }
 
 pub async fn convert_response_str(response: Response) -> String {
