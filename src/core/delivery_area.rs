@@ -3,6 +3,7 @@ use std::fmt::Display;
 
 /// The Norwegian bidding zones named by their display names.
 /// Prices vary between the different zones.
+// Updating this enum? Remember to update DELIVERY_AREAS too!
 #[derive(Deserialize, Copy, Clone, PartialEq, Eq)]
 pub enum DeliveryArea {
     NO1,
@@ -54,7 +55,9 @@ mod tests {
     use googletest::prelude::*;
     use std::collections::HashSet;
 
-    // Rust has no simple way to loop enums
+    // Rust has no simple way to loop enums without additional deps/macros.
+    // std::mem::variant_count can be used to test if this is updated, but it is nightly and stale.
+    // See https://github.com/rust-lang/rust/issues/73662
     const DELIVERY_AREAS: [DeliveryArea; 5] = [
         DeliveryArea::NO1,
         DeliveryArea::NO2,
@@ -97,15 +100,6 @@ mod tests {
             .len();
 
         expect_that!(unique_count, eq(DELIVERY_AREAS.len()));
-    }
-
-    // Make sure that the DELIVERY_AREAS constant is updated
-    #[gtest]
-    fn test_delivery_areas_constant_length() {
-        expect_that!(
-            std::mem::variant_count::<DeliveryArea>(),
-            eq(DELIVERY_AREAS.len())
-        );
     }
 
     // Only NO4 is excluded VAT
