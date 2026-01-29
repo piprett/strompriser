@@ -1,3 +1,4 @@
+use crate::core::http_client::HTTP_CLIENT;
 use crate::sources::{DeliveryArea, PriceEntry, PricePeriods, PriceSource, SourceError};
 use crate::utils;
 use chrono::{DateTime, Utc};
@@ -48,7 +49,7 @@ impl PriceSource for NordPoolPriceSource {
         let url = get_api_url(area_code, start_day);
         debug!("Nord Pool url is {url}");
 
-        let request = reqwest::get(url).await?;
+        let request = HTTP_CLIENT.get(url).send().await?;
         if request.status() == StatusCode::NO_CONTENT {
             Err(SourceError::MissingForDate)?
         }
