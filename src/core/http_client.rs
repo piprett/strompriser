@@ -12,7 +12,7 @@ use tracing::warn;
 
 /// Array of all domains permitted to be destination with the default HTTP client.
 /// This helps prevent SSRF attacks in a security in depth approach.
-// TODO: DNS resolver, prevent local IPs (this is not a security issue, as it only aims to block when other measures fail)
+// TODO: Prevent local IPs (this is not a security issue, as it only aims to block when other measures fail)
 const PERMITTED_DOMAINS: [&str; 1] = ["dataportal-api.nordpoolgroup.com"];
 
 /// User-Agent of requests made by Strompriser. We act in good faith,
@@ -125,7 +125,7 @@ mod tests {
     }
 
     #[gtest]
-    fn test_permitted_domains_matches_host_str() {
+    fn test_permitted_domains_matches_parsed_host_str() {
         for domain in PERMITTED_DOMAINS {
             expect_that!(
                 domain,
@@ -152,8 +152,8 @@ mod tests {
         );
     }
 
-    #[gtest]
     // If it is long, it is a good indicator that the useragent is leaking data
+    #[gtest]
     fn test_user_agent_not_long() {
         expect_that!(USER_AGENT.to_string(), char_count(le(32)));
     }
@@ -212,5 +212,17 @@ mod tests {
             permitted: Arc::new(["example.com"]),
         };
         expect_that!(resolver.resolve_domain("localhost").await, err(anything()));
+    }
+
+    #[tokio::test]
+    #[gtest]
+    async fn test_dns_fails_nonexistant_domain() {
+        let resolver = WhitelistDnsResolver {
+            permitted: Arc::new(["domain.nonexistant"]),
+        };
+        expect_that!(
+            resolver.resolve_domain("domain.nonexistant").await,
+            err(anything())
+        );
     }
 }
