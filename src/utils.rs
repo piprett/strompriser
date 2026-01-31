@@ -125,8 +125,8 @@ mod tests {
         let dates = get_dates();
         let now = Utc::now();
 
-        expect_that!(now.day(), eq(dates.0.day()));
-        expect_that!(now.day() + 1, eq(dates.1.day()))
+        expect_that!(dates.0.day(), eq(now.day()));
+        expect_that!(dates.1.day(), any!(eq(now.day() + 1), eq(1)));
     }
 
     // hours_between
