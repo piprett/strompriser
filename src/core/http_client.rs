@@ -2,7 +2,11 @@
 //! The only exported member, HTTP_CLIENT, is a static that any part of the Strompriser application may use.
 
 use reqwest::{Client, ClientBuilder, Url, dns, redirect};
-use std::{net::SocketAddr, sync::LazyLock, time::Duration};
+use std::{
+    net::SocketAddr,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 use thiserror::Error;
 use tracing::warn;
 
@@ -31,7 +35,9 @@ fn get_reqwest_client_builder() -> ClientBuilder {
                 Err(msg) => attempt.error(msg),
             },
         ))
-        .dns_resolver(WhitelistDnsResolver {})
+        .dns_resolver(WhitelistDnsResolver {
+            permitted: Arc::new(PERMITTED_DOMAINS),
+        })
         .https_only(true)
         .referer(false)
 }
@@ -66,32 +72,41 @@ enum DnsResolverError {
     Failure(String),
 }
 
-struct WhitelistDnsResolver {}
+#[derive(Clone)]
+struct WhitelistDnsResolver {
+    permitted: Arc<[&'static str]>,
+}
 
-async fn resolve_domain(
-    domain: &str,
-) -> Result<Option<SocketAddr>, Box<dyn std::error::Error + Send + Sync>> {
-    const PORT_SEGMENT: &str = ":443";
+impl WhitelistDnsResolver {
+    async fn resolve_domain(
+        &self,
+        domain: &str,
+    ) -> Result<Option<SocketAddr>, Box<dyn std::error::Error + Send + Sync>> {
+        const PORT_SEGMENT: &str = ":443";
 
-    if !PERMITTED_DOMAINS.contains(&domain) {
-        Err(DnsResolverError::NotPermitted(domain.to_string()))?;
+        if !self.permitted.contains(&domain) {
+            Err(DnsResolverError::NotPermitted(domain.to_string()))?;
+        }
+
+        let result = tokio::net::lookup_host([domain, PORT_SEGMENT].concat())
+            .await
+            .map_err(|e| {
+                warn!("Error while resolving DNS domain {domain}. Caused by {e}");
+                return DnsResolverError::Failure(domain.to_string());
+            })?
+            .next();
+
+        Ok(result)
     }
-
-    let result = tokio::net::lookup_host([domain, PORT_SEGMENT].concat())
-        .await
-        .map_err(|e| {
-            warn!("Error while resolving DNS domain {domain}. Caused by {e}");
-            return DnsResolverError::Failure(domain.to_string());
-        })?
-        .next();
-
-    Ok(result)
 }
 
 impl dns::Resolve for WhitelistDnsResolver {
     fn resolve(&self, name: dns::Name) -> dns::Resolving {
+        let resolver = self.clone(); // Cheap to clone Arc
+
         Box::pin(async move {
-            Ok::<dns::Addrs, _>(Box::new(resolve_domain(name.as_str()).await?.into_iter()))
+            let result = resolver.resolve_domain(name.as_str()).await?;
+            Ok::<dns::Addrs, _>(Box::new(result.into_iter()))
         })
     }
 }
@@ -138,6 +153,12 @@ mod tests {
     }
 
     #[gtest]
+    // If it is long, it is a good indicator that the useragent is leaking data
+    fn test_user_agent_not_long() {
+        expect_that!(USER_AGENT.to_string(), char_count(le(32)));
+    }
+
+    #[gtest]
     fn test_redirect_policy_allows() {
         expect_that!(
             redirection_policy(
@@ -178,12 +199,18 @@ mod tests {
     #[tokio::test]
     #[gtest]
     async fn test_dns_resolves_permitted() {
-        expect_that!(resolve_domain(EXAMPLE_PERMITTED).await, ok(anything()));
+        let resolver = WhitelistDnsResolver {
+            permitted: Arc::new(["localhost"]),
+        };
+        expect_that!(resolver.resolve_domain("localhost").await, ok(anything()));
     }
 
     #[tokio::test]
     #[gtest]
     async fn test_dns_blocks_non_permitted() {
-        expect_that!(resolve_domain("example.com").await, err(anything()));
+        let resolver = WhitelistDnsResolver {
+            permitted: Arc::new(["example.com"]),
+        };
+        expect_that!(resolver.resolve_domain("localhost").await, err(anything()));
     }
 }
