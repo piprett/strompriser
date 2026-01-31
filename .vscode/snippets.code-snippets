@@ -1,0 +1,25 @@
+{
+  "rust-tests": {
+    "scope": "rust",
+    "prefix": "tests",
+    "body": [
+			"#[cfg(test)]",
+			"mod tests {",
+			"    use super::*;",
+			"    use googletest::prelude::*;",
+			"",
+			"    $1",
+			"}"
+		],
+  },
+  "rust-test": {
+    "scope": "rust",
+    "prefix": "test",
+    "body": [
+			"    #[gtest]",
+			"    fn test_$1() {",
+			"        $2",
+			"    }"
+		],
+  },
+}
