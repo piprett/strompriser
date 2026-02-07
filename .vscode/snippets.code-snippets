@@ -16,10 +16,10 @@
     "scope": "rust",
     "prefix": "test",
     "body": [
-			"    #[gtest]",
-			"    fn test_$1() {",
-			"        $2",
-			"    }"
+			"#[gtest]",
+			"fn test_$1() {",
+			"    $2",
+			"}"
 		],
   },
 }
