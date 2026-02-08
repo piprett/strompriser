@@ -1,9 +1,9 @@
 use dotenvy::dotenv;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use strompriser::{
     AppState, cli, configure_router,
-    core::fees::FeeConfig,
-    sources::{PriceSourceContainer, nordpool::NordPoolPriceSource},
+    core::{fees::FeeConfig, price_source::PriceSourceContainer},
+    sources::nordpool::NordPoolPriceSource,
 };
 use tracing::info;
 
@@ -45,8 +45,16 @@ async fn main() {
             energy_tax_day: settings.energy_tax_day,
             energy_tax_night: settings.energy_tax_night,
         }),
+        price_data: Arc::new(RwLock::new(None)),
     };
 
-    let router = configure_router(state);
-    strompriser::serve(router).await;
+    let http_state = state.clone();
+
+    tokio::spawn(async {
+        let router = configure_router(http_state);
+        info!("Starting to serve HTTP");
+        strompriser::serve(router).await;
+    });
+
+    strompriser::scheduler(&state).await;
 }

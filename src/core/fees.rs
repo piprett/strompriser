@@ -1,6 +1,6 @@
-use crate::{
-    core::delivery_area::DeliveryArea,
-    sources::{PriceEntry, PricePeriods},
+use crate::core::{
+    delivery_area::DeliveryArea,
+    pricing_data::{PriceEntry, PricingData},
 };
 use chrono::{DateTime, Datelike, Timelike, Utc, Weekday};
 use chrono_tz::Europe::Oslo;
@@ -46,28 +46,31 @@ impl FeeConfig {
         }
     }
 
-    /// Applies applicable fees to the PricePeriods.
+    /// Applies applicable fees to the PricingData.
     /// Main taxes are consumption tax, energy tax, and VAT.
-    /// Returns a new PricePeriods with updated pricing.
-    pub fn add_fees(&self, period: &PricePeriods, area: DeliveryArea) -> PricePeriods {
-        period
-            .0
-            .iter()
-            .map(|v| {
-                let mut price = v.price_nok;
-                price += CONSUMPTION_TAX;
-                price += self.get_energy_tax_price(EnergyTax::from_datetime(v.start_time));
+    /// Returns a new PricingData with updated pricing.
+    pub fn add_fees(&self, pricing_data: &PricingData, area: DeliveryArea) -> PricingData {
+        PricingData {
+            entries: pricing_data
+                .entries
+                .iter()
+                .map(|v| {
+                    let mut price = v.price_nok;
+                    price += CONSUMPTION_TAX;
+                    price += self.get_energy_tax_price(EnergyTax::from_datetime(v.start_time));
 
-                if area.has_vat() {
-                    price *= VAT_MULTIPLIER;
-                }
+                    if area.has_vat() {
+                        price *= VAT_MULTIPLIER;
+                    }
 
-                PriceEntry {
-                    price_nok: price,
-                    ..*v
-                }
-            })
-            .collect()
+                    PriceEntry {
+                        price_nok: price,
+                        ..*v
+                    }
+                })
+                .collect(),
+            ..*pricing_data
+        }
     }
 }
 
@@ -85,6 +88,7 @@ impl EnergyTax {
     /// Checks the current day and current hour. Weekends and between 22:00-05:59 are considered night.
     /// Automatically converts to the Europe/Oslo timezone and DST, as rules are based on local Norwegian time, not UTC.
     pub fn from_datetime(datetime_utc: DateTime<Utc>) -> Self {
+        // Updates the timestamps to correct timezone.
         let datetime_oslo = datetime_utc.with_timezone(&Oslo);
 
         if matches!(datetime_oslo.weekday(), Weekday::Sat | Weekday::Sun) {
@@ -102,13 +106,24 @@ impl EnergyTax {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sources::{PriceEntry, PricePeriods};
+    use crate::core::pricing_data::{PriceEntry, PricingData};
     use chrono::TimeZone;
     use googletest::prelude::*;
 
+    /// Utility function for testing. Creates a PricingData with the supplied entries.
+    /// Assumes the entries are sorted chronologically by start_time.
+    fn create_pricing_data(entries: Vec<PriceEntry>) -> PricingData {
+        PricingData {
+            target_start: entries.first().unwrap().start_time,
+            target_end: entries.last().unwrap().end_time,
+            delivery_area: DeliveryArea::NO3,
+            entries,
+        }
+    }
+
     #[gtest]
     fn test_fees_increase_price() {
-        let periods = PricePeriods(vec![PriceEntry {
+        let periods = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
             end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
@@ -116,12 +131,12 @@ mod tests {
         let config = FeeConfig::default();
         let with_tax = config.add_fees(&periods, DeliveryArea::NO1);
 
-        expect_that!(with_tax.0[0].price_nok, gt(1.2 + CONSUMPTION_TAX));
+        expect_that!(with_tax.entries[0].price_nok, gt(1.2 + CONSUMPTION_TAX));
     }
 
     #[gtest]
     fn test_fees_lower_in_only_no4() {
-        let periods_no1 = PricePeriods(vec![PriceEntry {
+        let periods_no1 = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
             end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
@@ -139,22 +154,34 @@ mod tests {
         let taxed_no5 = config.add_fees(&periods_no5, DeliveryArea::NO5);
 
         // NO1 == NO2 == NO3 == NO5
-        expect_that!(taxed_no2.0[0].price_nok, eq(taxed_no1.0[0].price_nok));
-        expect_that!(taxed_no3.0[0].price_nok, eq(taxed_no1.0[0].price_nok));
-        expect_that!(taxed_no5.0[0].price_nok, eq(taxed_no1.0[0].price_nok));
+        expect_that!(
+            taxed_no2.entries[0].price_nok,
+            eq(taxed_no1.entries[0].price_nok)
+        );
+        expect_that!(
+            taxed_no3.entries[0].price_nok,
+            eq(taxed_no1.entries[0].price_nok)
+        );
+        expect_that!(
+            taxed_no5.entries[0].price_nok,
+            eq(taxed_no1.entries[0].price_nok)
+        );
 
-        expect_that!(taxed_no4.0[0].price_nok, lt(taxed_no1.0[0].price_nok));
-        expect_that!(taxed_no4.0[0].price_nok, gt(1.2 + CONSUMPTION_TAX));
+        expect_that!(
+            taxed_no4.entries[0].price_nok,
+            lt(taxed_no1.entries[0].price_nok)
+        );
+        expect_that!(taxed_no4.entries[0].price_nok, gt(1.2 + CONSUMPTION_TAX));
     }
 
     #[gtest]
     fn test_fees_lower_during_night() {
-        let day = PricePeriods(vec![PriceEntry {
+        let day = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
             end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
         }]);
-        let night = PricePeriods(vec![PriceEntry {
+        let night = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Utc.with_ymd_and_hms(2025, 10, 17, 03, 00, 00).unwrap(),
             end_time: Utc.with_ymd_and_hms(2025, 10, 17, 04, 00, 00).unwrap(),
@@ -164,17 +191,20 @@ mod tests {
         let day_taxed = config.add_fees(&day, DeliveryArea::NO3);
         let night_taxed = config.add_fees(&night, DeliveryArea::NO3);
 
-        expect_that!(day_taxed.0[0].price_nok, gt(night_taxed.0[0].price_nok));
+        expect_that!(
+            day_taxed.entries[0].price_nok,
+            gt(night_taxed.entries[0].price_nok)
+        );
     }
 
     #[gtest]
     fn test_fees_low_during_weekend() {
-        let day = PricePeriods(vec![PriceEntry {
+        let day = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
             end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
         }]);
-        let weekend = PricePeriods(vec![PriceEntry {
+        let weekend = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Utc.with_ymd_and_hms(2025, 10, 18, 03, 00, 00).unwrap(),
             end_time: Utc.with_ymd_and_hms(2025, 10, 18, 04, 00, 00).unwrap(),
@@ -184,7 +214,10 @@ mod tests {
         let day_taxed = config.add_fees(&day, DeliveryArea::NO3);
         let weekend_taxed = config.add_fees(&weekend, DeliveryArea::NO3);
 
-        expect_that!(day_taxed.0[0].price_nok, gt(weekend_taxed.0[0].price_nok));
+        expect_that!(
+            day_taxed.entries[0].price_nok,
+            gt(weekend_taxed.entries[0].price_nok)
+        );
     }
 
     #[gtest]
@@ -201,19 +234,27 @@ mod tests {
         };
 
         let config = FeeConfig::default();
-        let periods = PricePeriods(vec![day.clone(), night.clone()]);
+        let periods = create_pricing_data(vec![night.clone(), day.clone()]);
         let periods_taxed = config.add_fees(&periods, DeliveryArea::NO5);
 
-        expect_that!(periods_taxed.0[0].price_nok, gt(day.price_nok));
-        expect_that!(periods_taxed.0[1].price_nok, gt(night.price_nok));
-        expect_that!(periods_taxed.0[0].price_nok, gt(periods.0[1].price_nok));
+        expect_that!(periods_taxed.entries[0].price_nok, gt(day.price_nok));
+        expect_that!(periods_taxed.entries[1].price_nok, gt(night.price_nok));
+        expect_that!(
+            periods_taxed.entries[0].price_nok,
+            gt(periods.entries[1].price_nok)
+        );
     }
 
     #[gtest]
     fn test_price_periods_empty() {
-        let periods = PricePeriods(vec![]);
+        let periods = PricingData {
+            entries: vec![],
+            delivery_area: DeliveryArea::NO3,
+            target_start: Utc.with_ymd_and_hms(2025, 10, 17, 0, 00, 00).unwrap(),
+            target_end: Utc.with_ymd_and_hms(2025, 10, 18, 0, 00, 00).unwrap(),
+        };
         let taxed = FeeConfig::default().add_fees(&periods, DeliveryArea::NO3);
-        expect_that!(taxed.0, len(eq(0)));
+        expect_that!(taxed.entries, len(eq(0)));
     }
 
     #[gtest]
@@ -278,16 +319,16 @@ mod tests {
 
     #[gtest]
     fn test_custom_fee_config() {
-        let periods = PricePeriods(vec![
-            PriceEntry {
-                price_nok: 1.2,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
-            },
+        let periods = create_pricing_data(vec![
             PriceEntry {
                 price_nok: 1.2,
                 start_time: Utc.with_ymd_and_hms(2025, 10, 17, 03, 00, 00).unwrap(),
                 end_time: Utc.with_ymd_and_hms(2025, 10, 17, 04, 00, 00).unwrap(),
+            },
+            PriceEntry {
+                price_nok: 1.2,
+                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
+                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
             },
         ]);
 
@@ -301,12 +342,12 @@ mod tests {
         let taxed_custom = config.add_fees(&periods, DeliveryArea::NO3);
 
         expect_that!(
-            taxed_custom.0[0].price_nok,
-            gt(taxed_default.0[0].price_nok)
+            taxed_custom.entries[1].price_nok,
+            gt(taxed_default.entries[1].price_nok)
         );
         expect_that!(
-            taxed_custom.0[1].price_nok,
-            lt(taxed_default.0[1].price_nok)
+            taxed_custom.entries[0].price_nok,
+            lt(taxed_default.entries[0].price_nok)
         );
     }
 

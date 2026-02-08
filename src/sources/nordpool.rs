@@ -1,10 +1,15 @@
+use crate::core::delivery_area::DeliveryArea;
 use crate::core::http_client::HTTP_CLIENT;
-use crate::sources::{DeliveryArea, PriceEntry, PricePeriods, PriceSource, SourceError};
+use crate::core::price_source::PriceSource;
+use crate::core::price_source::SourceFetchError;
+use crate::core::pricing_data::{PriceEntry, PricingData};
 use crate::utils;
+use chrono::Days;
 use chrono::{DateTime, Utc};
 use reqwest::StatusCode;
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::ops::Add;
 use tracing::debug;
 
 #[derive(Debug)]
@@ -41,31 +46,36 @@ struct NordPoolApiMultiAreaEntry {
 
 #[async_trait::async_trait]
 impl PriceSource for NordPoolPriceSource {
-    async fn price_periods_24h(
+    async fn pricing_data_24h(
         &self,
         start_day: DateTime<Utc>,
         area_code: DeliveryArea,
-    ) -> Result<PricePeriods, SourceError> {
+    ) -> Result<PricingData, SourceFetchError> {
         let url = get_api_url(area_code, start_day);
         debug!("Nord Pool url is {url}");
 
         let request = HTTP_CLIENT.get(url).send().await?;
         if request.status() == StatusCode::NO_CONTENT {
-            Err(SourceError::MissingForDate)?
+            Err(SourceFetchError::MissingForDate)?
         }
         let result = request.json::<NordPoolApiResponse>().await?;
 
-        let mut periods = PricePeriods::default();
+        let mut periods = PricingData {
+            delivery_area: area_code,
+            entries: vec![],
+            target_start: start_day,
+            target_end: start_day.add(Days::new(1)),
+        };
 
         for price in result.multi_area_entries.iter() {
             // Prices are in megawatt-hours, divide by 1000 for kilowatt-hours.
             let price_nok = price
                 .entry_per_area
                 .get(&area_code.to_string())
-                .ok_or(SourceError::MissingForArea)?
+                .ok_or_else(|| SourceFetchError::MissingForArea(area_code))?
                 / 1000f64;
 
-            periods.0.push(PriceEntry {
+            periods.entries.push(PriceEntry {
                 start_time: price.delivery_start,
                 end_time: price.delivery_end,
                 price_nok,

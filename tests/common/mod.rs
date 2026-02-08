@@ -1,5 +1,5 @@
 use axum::{Router, response::Response};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use strompriser::{AppState, configure_router, core::fees::FeeConfig};
 
 #[bon::builder]
@@ -7,6 +7,7 @@ pub async fn testing_setup() -> Router {
     configure_router(AppState {
         sources: vec![],
         fee_config: Arc::new(FeeConfig::default()),
+        price_data: Arc::new(RwLock::new(None)),
     })
 }
 

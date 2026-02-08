@@ -1,10 +1,10 @@
-use crate::{AppState, core::delivery_area::DeliveryArea, utils};
+use crate::{AppState, core::delivery_area::DeliveryArea, routes::v1::ApiError, utils};
 use axum::{
     Json,
     extract::{Path, State},
 };
 use serde::Serialize;
-use tracing::{info, warn};
+use tracing::debug;
 
 #[derive(Debug, Serialize)]
 pub struct PriceOutput {
@@ -26,47 +26,21 @@ pub struct PriceOutput {
 pub async fn get_prices_for_area(
     Path(area): Path<DeliveryArea>,
     State(state): State<AppState>,
-) -> Json<PriceOutput> {
-    let (today_date, tomorrow_date) = utils::get_dates();
-    let mut prices = vec![];
+) -> Result<Json<PriceOutput>, ApiError> {
+    debug!("Received HTTP request for price data in area {area}");
 
-    for day in [today_date, tomorrow_date].iter() {
-        // Loops every source, but breaks as soon as one succeeds
-        for price_source in &state.sources {
-            info!("Fetching prices using {}", price_source.name);
+    let price_data = state
+        .price_data
+        .read()
+        .unwrap()
+        .clone()
+        .ok_or(ApiError::NoPriceData)?;
 
-            let day = match price_source.source.price_periods_24h(*day, area).await {
-                Ok(today) => today,
-                Err(err) => {
-                    warn!(
-                        "Price source failed with error: {err}. Re-trying with next price source"
-                    );
-                    continue;
-                }
-            };
+    debug!("Returning price data");
 
-            if let Some(missing) = day.missing_timeslots() {
-                warn!(
-                    "Missing price period in 24 hour period. Missing periods: {missing:?}. Re-trying with next price source"
-                );
-                continue;
-            }
-
-            let day_taxed = state.fee_config.add_fees(&day, area);
-
-            // Should never error due to `day.is_complete()`.
-            prices.append(&mut day_taxed.to_price_by_hour().unwrap());
-            break;
-        }
-    }
-
-    if prices.len() != 48 {
-        warn!("Unexpected: price count is not 48");
-    }
-
-    Json(PriceOutput {
-        day1: utils::datetime_to_yyyy_mm_dd(today_date),
-        day2: utils::datetime_to_yyyy_mm_dd(tomorrow_date),
-        prices,
-    })
+    Ok(Json(PriceOutput {
+        day1: utils::datetime_to_yyyy_mm_dd(price_data.target_start),
+        day2: utils::datetime_to_yyyy_mm_dd(price_data.target_end),
+        prices: price_data.to_price_by_hour().unwrap(),
+    }))
 }

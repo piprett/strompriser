@@ -4,7 +4,7 @@ use std::fmt::Display;
 /// The Norwegian bidding zones named by their display names.
 /// Prices vary between the different zones.
 // Updating this enum? Remember to update DELIVERY_AREAS too!
-#[derive(Deserialize, Copy, Clone, PartialEq, Eq)]
+#[derive(Deserialize, Copy, Clone, PartialEq, Eq, Debug)]
 pub enum DeliveryArea {
     NO1,
     NO2,
