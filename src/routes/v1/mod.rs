@@ -1,5 +1,6 @@
-use axum::response::IntoResponse;
+use axum::{Json, response::IntoResponse};
 use reqwest::StatusCode;
+use serde::Serialize;
 
 pub mod misc;
 pub mod prices;
@@ -10,17 +11,35 @@ pub enum ApiError {
     NoPriceData,
 }
 
-// TODO: Add error kind based on error-type
+#[derive(Serialize)]
 struct ApiErrorResponse {
     message: String,
+    kind: String,
+}
+
+impl ApiError {
+    // Displays the name of the enum for use in the `kind` field.
+    #[inline(always)]
+    fn kind(&self) -> String {
+        match self {
+            ApiError::NoPriceData => "NoPriceData",
+        }
+        .to_string()
+    }
 }
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> axum::response::Response {
-        let status = match self {
+        let status_code = match self {
+            // TODO: Return NOT_FOUND for non-configured, NO_CONTENT for without/expired data
             ApiError::NoPriceData => StatusCode::NO_CONTENT,
         };
 
-        (status).into_response()
+        let response = ApiErrorResponse {
+            message: self.to_string(),
+            kind: self.kind(),
+        };
+
+        (status_code, Json(response)).into_response()
     }
 }
