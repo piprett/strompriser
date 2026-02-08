@@ -1,6 +1,11 @@
 use chrono::{DateTime, Days, Duration, Timelike, Utc};
+use chrono_tz::{Europe::Oslo, Tz};
 
 pub fn datetime_to_yyyy_mm_dd(date: DateTime<Utc>) -> String {
+    date.format("%Y-%m-%d").to_string()
+}
+
+pub fn datetime_to_yyyy_mm_dd_oslo(date: DateTime<Tz>) -> String {
     date.format("%Y-%m-%d").to_string()
 }
 
@@ -8,12 +13,24 @@ pub fn start_of_hour(date: &DateTime<Utc>) -> DateTime<Utc> {
     date.with_minute(0).unwrap().with_second(0).unwrap()
 }
 
-pub fn start_of_day(date: &DateTime<Utc>) -> DateTime<Utc> {
-    start_of_hour(date).with_hour(0).unwrap()
+/// Finds the start of the date, when converted to Europe/Oslo.
+/// Returned back as UTC again.
+pub fn start_of_day_norway(date: &DateTime<Utc>) -> DateTime<Utc> {
+    date.with_timezone(&Oslo)
+        .with_nanosecond(0)
+        .unwrap()
+        .with_second(0)
+        .unwrap()
+        .with_minute(0)
+        .unwrap()
+        .with_hour(0)
+        .unwrap()
+        .with_timezone(&Utc)
 }
 
-pub fn get_dates() -> (DateTime<Utc>, DateTime<Utc>) {
-    let now = start_of_day(&Utc::now());
+/// Gets the date of today and tomorrow, in Europe/Oslo time.
+pub fn get_dates_norway() -> (DateTime<Utc>, DateTime<Utc>) {
+    let now = start_of_day_norway(&Utc::now());
 
     (now, now.checked_add_days(Days::new(1)).unwrap())
 }
@@ -104,16 +121,32 @@ mod tests {
     #[gtest]
     fn test_start_of_day() {
         expect_that!(
-            start_of_day(&Utc.with_ymd_and_hms(2024, 5, 4, 2, 14, 59).unwrap()),
-            eq(Utc.with_ymd_and_hms(2024, 5, 4, 0, 0, 0).unwrap())
+            start_of_day_norway(
+                &Oslo
+                    .with_ymd_and_hms(2024, 5, 4, 1, 14, 59)
+                    .unwrap()
+                    .with_timezone(&Utc)
+            ),
+            eq(Oslo
+                .with_ymd_and_hms(2024, 5, 4, 0, 0, 0)
+                .unwrap()
+                .with_timezone(&Utc))
         )
     }
 
     #[gtest]
     fn test_start_of_day_no_change() {
         expect_that!(
-            start_of_day(&Utc.with_ymd_and_hms(2024, 12, 24, 0, 0, 0).unwrap()),
-            eq(Utc.with_ymd_and_hms(2024, 12, 24, 0, 0, 0).unwrap())
+            start_of_day_norway(
+                &Oslo
+                    .with_ymd_and_hms(2024, 12, 24, 0, 0, 0)
+                    .unwrap()
+                    .with_timezone(&Utc)
+            ),
+            eq(Oslo
+                .with_ymd_and_hms(2024, 12, 24, 0, 0, 0)
+                .unwrap()
+                .with_timezone(&Utc))
         )
     }
 
@@ -122,11 +155,14 @@ mod tests {
     // TODO: Emulate now time for repeatable tests
     #[gtest]
     fn test_get_dates() {
-        let dates = get_dates();
-        let now = Utc::now();
+        let (today, tomorrow) = get_dates_norway();
+        let now = Utc::now().with_timezone(&Oslo);
 
-        expect_that!(dates.0.day(), eq(now.day()));
-        expect_that!(dates.1.day(), any!(eq(now.day() + 1), eq(1)));
+        let today = today.with_timezone(&Oslo);
+        let tomorrow = tomorrow.with_timezone(&Oslo);
+
+        expect_that!(today.day(), eq(now.day()));
+        expect_that!(tomorrow.day(), any!(eq(now.day() + 1), eq(1)));
     }
 
     // hours_between

@@ -58,7 +58,7 @@ pub async fn fetch_prices(
     area: DeliveryArea,
 ) -> PricingData {
     // TODO: Probably Europe/Oslo ideally
-    let (today_date, tomorrow_date) = utils::get_dates();
+    let (today_date, tomorrow_date) = utils::get_dates_norway();
     let mut entries = vec![];
 
     for day in [today_date, tomorrow_date].iter() {
@@ -81,7 +81,7 @@ pub async fn fetch_prices(
                 warn!(
                     "Missing price period in 24 hour period. Missing periods: {missing:?}. Re-trying with next price source"
                 );
-                // continue;
+                continue;
             }
 
             let day_taxed = fee_config.add_fees(&day, area);

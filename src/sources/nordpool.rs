@@ -6,6 +6,7 @@ use crate::core::pricing_data::{PriceEntry, PricingData};
 use crate::utils;
 use chrono::Days;
 use chrono::{DateTime, Utc};
+use chrono_tz::Europe::Oslo;
 use reqwest::StatusCode;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -94,7 +95,7 @@ impl PriceSource for NordPoolPriceSource {
 fn get_api_url(area_code: DeliveryArea, date: DateTime<Utc>) -> String {
     let url = format!(
         "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area_code}&date={}",
-        utils::datetime_to_yyyy_mm_dd(date)
+        utils::datetime_to_yyyy_mm_dd_oslo(date.with_timezone(&Oslo))
     );
 
     url
