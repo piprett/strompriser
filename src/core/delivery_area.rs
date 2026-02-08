@@ -1,10 +1,10 @@
 use serde::Deserialize;
-use std::fmt::Display;
+use std::{fmt::Display, str::FromStr};
 
 /// The Norwegian bidding zones named by their display names.
 /// Prices vary between the different zones.
 // Updating this enum? Remember to update DELIVERY_AREAS too!
-#[derive(Deserialize, Copy, Clone, PartialEq, Eq, Debug)]
+#[derive(Deserialize, Copy, Clone, PartialEq, Eq, Debug, Hash)]
 pub enum DeliveryArea {
     NO1,
     NO2,
@@ -36,6 +36,7 @@ impl DeliveryArea {
 }
 
 // Implements fmt::Display which displays the display name, which is also the enum key.
+// Automatically implements ToString.
 // Used for interactions with the Nord Pool APIs.
 impl Display for DeliveryArea {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -46,6 +47,22 @@ impl Display for DeliveryArea {
             DeliveryArea::NO4 => "NO4",
             DeliveryArea::NO5 => "NO5",
         })
+    }
+}
+
+// Used to parse CLI arguments.
+impl FromStr for DeliveryArea {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "NO1" => Ok(DeliveryArea::NO1),
+            "NO2" => Ok(DeliveryArea::NO2),
+            "NO3" => Ok(DeliveryArea::NO3),
+            "NO4" => Ok(DeliveryArea::NO4),
+            "NO5" => Ok(DeliveryArea::NO5),
+            _ => Err(format!("Unable to parse delivery area '{s}'")),
+        }
     }
 }
 

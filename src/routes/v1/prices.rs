@@ -33,8 +33,9 @@ pub async fn get_prices_for_area(
         .price_data
         .read()
         .unwrap()
-        .clone()
-        .ok_or(ApiError::NoPriceData)?;
+        .get(&area)
+        .ok_or(ApiError::NoPriceData)?
+        .clone();
 
     debug!("Returning price data");
 

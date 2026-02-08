@@ -18,6 +18,7 @@ use axum::{Router, routing::get};
 use chrono::{DateTime, Days, Timelike, Utc};
 use chrono_tz::Europe::Oslo;
 use std::{
+    collections::HashMap,
     sync::{Arc, RwLock},
     time::Duration,
 };
@@ -27,7 +28,8 @@ use tracing::{debug, info};
 pub struct AppState {
     pub sources: Vec<Arc<PriceSourceContainer>>,
     pub fee_config: Arc<FeeConfig>,
-    pub price_data: Arc<RwLock<Option<PricingData>>>,
+    pub price_data: Arc<RwLock<HashMap<DeliveryArea, PricingData>>>,
+    pub delivery_areas: Vec<DeliveryArea>,
 }
 
 pub fn configure_router(app_state: AppState) -> Router {
@@ -62,17 +64,18 @@ pub async fn scheduler(state: &AppState) {
     loop {
         info!("Starting recheck");
 
-        // TODO: Make delivery area configurable
-        // TODO: unwind panics
-        let pricing_data = fetch_prices(&state.sources, &state.fee_config, DeliveryArea::NO2).await;
-        info!("Fetched prices");
+        for area in &state.delivery_areas {
+            // TODO: unwind panics
+            let pricing_data = fetch_prices(&state.sources, &state.fee_config, *area).await;
+            info!("Fetched prices for area {area}");
 
-        {
-            let mut writer = state.price_data.write().unwrap();
-            *writer = Some(pricing_data);
-            // Drops lock as soon as possible.
+            {
+                let mut writer = state.price_data.write().unwrap();
+                writer.insert(*area, pricing_data);
+                // Drops lock as soon as possible.
+            }
+            debug!("Wrote price data to shared RwLock");
         }
-        debug!("Wrote price data to shared RwLock");
 
         let to_recheck = time_until_recheck(Utc::now());
         info!("Scheduling recheck to start in {to_recheck} seconds.");

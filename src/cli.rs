@@ -1,4 +1,9 @@
-use crate::core::fees::{DEFAULT_ENERGY_TAX_DAY, DEFAULT_ENERGY_TAX_NIGHT};
+use std::str::FromStr;
+
+use crate::core::{
+    delivery_area::DeliveryArea,
+    fees::{DEFAULT_ENERGY_TAX_DAY, DEFAULT_ENERGY_TAX_NIGHT},
+};
 use clap::Parser;
 use tracing::level_filters::LevelFilter;
 
@@ -39,21 +44,33 @@ pub struct Cli {
     /// Optional overwrite for energy tax during night in NOK/kWh.
     #[arg(long, env = "STROMPRISER_ENERGY_TAX_NIGHT")]
     pub energy_tax_night: Option<f64>,
+
+    /// Optional overwrite of which delivery areas to fetch.
+    /// Seperate by comma. Defaults to all areas.
+    /// Example: NO2,NO3
+    #[arg(long, env = "STROMPRISER_DELIVERY_AREAS")]
+    pub delivery_areas: Option<String>,
 }
 
 pub struct Settings {
     pub logging: LoggingLevel,
     pub energy_tax_day: f64,
     pub energy_tax_night: f64,
+    pub delivery_areas: Vec<DeliveryArea>,
 }
 
 pub fn get_settings() -> Settings {
     let cli = Cli::parse();
-
     Settings {
         logging: cli.logging.unwrap_or(LoggingLevel::Info),
         energy_tax_day: cli.energy_tax_day.unwrap_or(DEFAULT_ENERGY_TAX_DAY),
         energy_tax_night: cli.energy_tax_night.unwrap_or(DEFAULT_ENERGY_TAX_NIGHT),
+        delivery_areas: cli
+            .delivery_areas
+            .unwrap_or("NO1,NO2,NO3,NO4,NO5".to_string())
+            .split(",")
+            .map(|x| DeliveryArea::from_str(x).unwrap())
+            .collect(),
     }
 }
 

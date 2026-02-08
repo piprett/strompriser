@@ -1,13 +1,20 @@
 use axum::{Router, response::Response};
-use std::sync::{Arc, RwLock};
-use strompriser::{AppState, configure_router, core::fees::FeeConfig};
+use std::{
+    collections::HashMap,
+    sync::{Arc, RwLock},
+};
+use strompriser::{
+    AppState, configure_router,
+    core::{delivery_area::DeliveryArea, fees::FeeConfig},
+};
 
 #[bon::builder]
 pub async fn testing_setup() -> Router {
     configure_router(AppState {
         sources: vec![],
         fee_config: Arc::new(FeeConfig::default()),
-        price_data: Arc::new(RwLock::new(None)),
+        price_data: Arc::new(RwLock::new(HashMap::new())),
+        delivery_areas: vec![DeliveryArea::NO3],
     })
 }
 

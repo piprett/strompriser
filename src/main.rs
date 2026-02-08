@@ -1,5 +1,8 @@
 use dotenvy::dotenv;
-use std::sync::{Arc, RwLock};
+use std::{
+    collections::HashMap,
+    sync::{Arc, RwLock},
+};
 use strompriser::{
     AppState, cli, configure_router,
     core::{fees::FeeConfig, price_source::PriceSourceContainer},
@@ -45,7 +48,8 @@ async fn main() {
             energy_tax_day: settings.energy_tax_day,
             energy_tax_night: settings.energy_tax_night,
         }),
-        price_data: Arc::new(RwLock::new(None)),
+        price_data: Arc::new(RwLock::new(HashMap::new())),
+        delivery_areas: settings.delivery_areas,
     };
 
     let http_state = state.clone();
