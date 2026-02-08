@@ -85,10 +85,12 @@ pub async fn scheduler(state: &AppState) {
 
 /// Returns the ca. amount of seconds until the next recheck shall be performed.
 /// This is based on price sources usually publishing data between 12:45—13:05 (Europe/Oslo).
-/// 12:50 is the first attempt. Maxes out at 3 hours (10800s) incase sources have updated their prices.
+/// 12:50 is the first attempt to fetch. Maxes out at 3 hours (10800s) incase sources have updated their prices.
+/// Also fetches at 00:05 in order to invalidate expired and thus irrelevant data data.
 fn time_until_recheck(now: DateTime<Utc>) -> u64 {
+    let now = now.with_timezone(&Oslo);
+
     let mut next_publish_time = now
-        .with_timezone(&Oslo)
         .with_hour(12)
         .unwrap()
         .with_minute(50)
@@ -96,12 +98,25 @@ fn time_until_recheck(now: DateTime<Utc>) -> u64 {
         .with_second(0)
         .unwrap();
 
+    let next_midnight = now
+        .with_hour(00)
+        .unwrap()
+        .with_minute(05)
+        .unwrap()
+        .with_second(0)
+        .unwrap()
+        .checked_add_days(Days::new(1))
+        .unwrap();
+
     if now >= next_publish_time {
         next_publish_time = next_publish_time.checked_add_days(Days::new(1)).unwrap();
     }
 
-    let delta = next_publish_time - now.with_timezone(&Oslo);
-    let delta_secs = u64::try_from(delta.num_seconds())
+    let delta_publish = next_publish_time - now;
+    let delta_midnight = next_midnight - now;
+    let lowest_delta = delta_publish.min(delta_midnight);
+
+    let delta_secs = u64::try_from(lowest_delta.num_seconds())
         .expect("Expected time for next recheck to be in the future.");
 
     // Maxes out at 3 hours.
@@ -115,7 +130,7 @@ mod tests {
     use googletest::prelude::*;
 
     #[gtest]
-    fn test_time_until_recheck() {
+    fn test_time_until_recheck_publish() {
         expect_that!(
             time_until_recheck(
                 Oslo.with_ymd_and_hms(2026, 02, 06, 11, 02, 58)
@@ -127,10 +142,22 @@ mod tests {
     }
 
     #[gtest]
+    fn test_time_until_recheck_midnight() {
+        expect_that!(
+            time_until_recheck(
+                Oslo.with_ymd_and_hms(2026, 02, 06, 23, 49, 28)
+                    .unwrap()
+                    .to_utc()
+            ),
+            eq(932) //~15.5min
+        );
+    }
+
+    #[gtest]
     fn test_time_until_recheck_max_pre() {
         expect_that!(
             time_until_recheck(
-                Oslo.with_ymd_and_hms(2026, 02, 06, 02, 02, 58)
+                Oslo.with_ymd_and_hms(2026, 02, 06, 01, 02, 58)
                     .unwrap()
                     .to_utc()
             ),
