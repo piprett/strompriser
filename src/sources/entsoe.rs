@@ -10,8 +10,6 @@ pub struct EntsoePriceSource {
     // pub api_key: String,
 }
 
-// TODO: Create enum of PriceAreas. https://transparencyplatform.zendesk.com/hc/en-us/articles/15885757676308-Area-List-with-Energy-Identification-Code-EIC
-
 #[async_trait::async_trait]
 impl PriceSource for EntsoePriceSource {
     async fn price_periods_24h(

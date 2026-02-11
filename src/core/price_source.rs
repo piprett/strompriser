@@ -26,7 +26,7 @@ pub enum SourceFetchError {
 
 #[async_trait::async_trait]
 pub trait PriceSource: Send + Sync {
-    /// Fetches price periods for the day of the datetime, from midnight to midnight of the next day (TODO: what tz).
+    /// Fetches price periods for the day of the datetime, from midnight to midnight of the next day in Europe/Oslo.
     async fn pricing_data_24h(
         &self,
         start_day: Time,
