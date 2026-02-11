@@ -1,17 +1,15 @@
-use std::collections::HashMap;
-
 use crate::{
-    core::{delivery_area::DeliveryArea, price_source::SourceFetchError},
+    core::{delivery_area::DeliveryArea, price_source::SourceFetchError, time::Time},
     utils,
 };
-use chrono::{DateTime, Datelike, Timelike, Utc};
+use std::collections::HashMap;
 use tracing::{debug, warn};
 
 /// A time slot with a defined price.
 #[derive(Debug, Clone)]
 pub struct PriceEntry {
-    pub start_time: DateTime<Utc>,
-    pub end_time: DateTime<Utc>,
+    pub start_time: Time,
+    pub end_time: Time,
     pub price_nok: f64,
 }
 
@@ -19,14 +17,14 @@ pub struct PriceEntry {
 #[derive(Debug, Clone)]
 pub struct PricingData {
     pub entries: Vec<PriceEntry>,
-    pub target_start: DateTime<Utc>,
-    pub target_end: DateTime<Utc>,
+    pub target_start: Time,
+    pub target_end: Time,
     pub delivery_area: DeliveryArea,
 }
 
 impl PricingData {
     /// Returns a Vec of missing timeslots in the period starting from `target_start` and ending at `target_end`.
-    pub fn missing_timeslots(&self) -> Vec<(DateTime<Utc>, DateTime<Utc>)> {
+    pub fn missing_timeslots(&self) -> Vec<(Time, Time)> {
         let mut entries = self.entries.clone();
         let mut missing = Vec::new();
 
@@ -57,35 +55,23 @@ impl PricingData {
         missing
     }
 
-    // TODO: Refactor
     pub fn to_price_by_hour(&self) -> Result<Vec<f64>, SourceFetchError> {
         // Hashmap of hours, starting at 0 meaning 00:00.
         // Value is a Vec of the price entries for that hour
         let mut prices_by_hour: HashMap<u32, Vec<f64>> = HashMap::new();
-
-        // Identify offset between UTC and local timezone delivered by Nord Pool
-        let first_delivery = self.entries.first().unwrap().start_time;
-        let last_delivery = self.entries.last().unwrap().start_time;
-        let timezone_offset = if first_delivery.day() != last_delivery.day() {
-            24 - first_delivery.hour()
-        } else {
-            0
-        };
-        debug!("Timezone offset between source timestamp and source days: {timezone_offset} hours");
-
         for period in &self.entries {
-            let between = utils::hours_between(&period.start_time, &period.end_time);
+            let between = period.start_time.hours_between(&period.end_time);
 
             for hour in between {
-                let mut index = hour.hour() + timezone_offset;
-                if index >= 24 {
-                    index -= 24;
-                }
+                // TODO: this looks sketchy
+                let day = (hour.diff(&self.target_start).as_secs_f32() / 60.0 / 60.0 / 24.0).floor()
+                    as u32;
+                let index = hour.get_hour() + 24 * day;
 
                 debug!(
                     "Pushing price {} for source hour {}, index {index}",
                     period.price_nok,
-                    hour.hour()
+                    hour.get_hour()
                 );
 
                 prices_by_hour
@@ -122,7 +108,6 @@ impl PricingData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use googletest::prelude::*;
 
     /// Utility function for testing. Creates a PricingData with the supplied entries.
@@ -138,8 +123,8 @@ mod tests {
 
     #[gtest]
     fn test_missing_timeslots_no_entries() {
-        let start = Utc.with_ymd_and_hms(2025, 10, 17, 00, 00, 00).unwrap();
-        let end = Utc.with_ymd_and_hms(2025, 10, 18, 00, 00, 00).unwrap();
+        let start = Time::date(2025, 10, 17).clock(00, 00, 00);
+        let end = Time::date(2025, 10, 18).clock(00, 00, 00);
         let pricing_data = PricingData {
             delivery_area: DeliveryArea::NO5,
             entries: vec![],
@@ -155,21 +140,21 @@ mod tests {
         let pricing_data = create_pricing_data(vec![
             PriceEntry {
                 price_nok: 1.2,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 40, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+                end_time: Time::date(2025, 10, 17).clock(14, 40, 00),
             },
             PriceEntry {
                 price_nok: 1.2,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 15, 00, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 16, 00, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(15, 00, 00),
+                end_time: Time::date(2025, 10, 17).clock(16, 00, 00),
             },
         ]);
 
         expect_that!(
             pricing_data.missing_timeslots(),
             eq(&vec![(
-                Utc.with_ymd_and_hms(2025, 10, 17, 14, 40, 00).unwrap(),
-                Utc.with_ymd_and_hms(2025, 10, 17, 15, 00, 00).unwrap()
+                Time::date(2025, 10, 17).clock(14, 40, 00),
+                Time::date(2025, 10, 17).clock(15, 00, 00)
             )])
         );
     }
@@ -179,19 +164,19 @@ mod tests {
         let pricing_data = PricingData {
             entries: vec![PriceEntry {
                 price_nok: 1.2,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 15, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 40, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(13, 15, 00),
+                end_time: Time::date(2025, 10, 17).clock(14, 40, 00),
             }],
-            target_start: Utc.with_ymd_and_hms(2025, 10, 17, 12, 00, 00).unwrap(),
-            target_end: Utc.with_ymd_and_hms(2025, 10, 17, 14, 40, 00).unwrap(),
+            target_start: Time::date(2025, 10, 17).clock(12, 00, 00),
+            target_end: Time::date(2025, 10, 17).clock(14, 40, 00),
             delivery_area: DeliveryArea::NO5,
         };
 
         expect_that!(
             pricing_data.missing_timeslots(),
             eq(&vec![(
-                Utc.with_ymd_and_hms(2025, 10, 17, 12, 00, 00).unwrap(),
-                Utc.with_ymd_and_hms(2025, 10, 17, 13, 15, 00).unwrap()
+                Time::date(2025, 10, 17).clock(12, 00, 00),
+                Time::date(2025, 10, 17).clock(13, 15, 00)
             )])
         );
     }
@@ -201,11 +186,11 @@ mod tests {
         let pricing_data = PricingData {
             entries: vec![PriceEntry {
                 price_nok: 1.2,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 15, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 40, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(13, 15, 00),
+                end_time: Time::date(2025, 10, 17).clock(14, 40, 00),
             }],
-            target_start: Utc.with_ymd_and_hms(2025, 10, 17, 12, 00, 00).unwrap(),
-            target_end: Utc.with_ymd_and_hms(2025, 10, 17, 15, 00, 00).unwrap(),
+            target_start: Time::date(2025, 10, 17).clock(12, 00, 00),
+            target_end: Time::date(2025, 10, 17).clock(15, 00, 00),
             delivery_area: DeliveryArea::NO5,
         };
 
@@ -213,12 +198,12 @@ mod tests {
             pricing_data.missing_timeslots(),
             eq(&vec![
                 (
-                    Utc.with_ymd_and_hms(2025, 10, 17, 12, 00, 00).unwrap(),
-                    Utc.with_ymd_and_hms(2025, 10, 17, 13, 15, 00).unwrap()
+                    Time::date(2025, 10, 17).clock(12, 00, 00),
+                    Time::date(2025, 10, 17).clock(13, 15, 00)
                 ),
                 (
-                    Utc.with_ymd_and_hms(2025, 10, 17, 14, 40, 00).unwrap(),
-                    Utc.with_ymd_and_hms(2025, 10, 17, 15, 00, 00).unwrap()
+                    Time::date(2025, 10, 17).clock(14, 40, 00),
+                    Time::date(2025, 10, 17).clock(15, 00, 00)
                 )
             ])
         );
@@ -232,18 +217,18 @@ mod tests {
         let pricing_data = create_pricing_data(vec![
             PriceEntry {
                 price_nok: 0.8,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+                end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
             },
             PriceEntry {
                 price_nok: 0.9,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 15, 45, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 17, 00, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(15, 45, 00),
+                end_time: Time::date(2025, 10, 17).clock(17, 00, 00),
             },
             PriceEntry {
                 price_nok: 0.75,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 17, 15, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 18, 00, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(17, 15, 00),
+                end_time: Time::date(2025, 10, 17).clock(18, 00, 00),
             },
         ]);
 
@@ -253,12 +238,12 @@ mod tests {
             pricing_data.missing_timeslots(),
             eq(&vec![
                 (
-                    Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
-                    Utc.with_ymd_and_hms(2025, 10, 17, 15, 45, 00).unwrap()
+                    Time::date(2025, 10, 17).clock(14, 00, 00),
+                    Time::date(2025, 10, 17).clock(15, 45, 00)
                 ),
                 (
-                    Utc.with_ymd_and_hms(2025, 10, 17, 17, 00, 00).unwrap(),
-                    Utc.with_ymd_and_hms(2025, 10, 17, 17, 15, 00).unwrap()
+                    Time::date(2025, 10, 17).clock(17, 00, 00),
+                    Time::date(2025, 10, 17).clock(17, 15, 00)
                 )
             ])
         );

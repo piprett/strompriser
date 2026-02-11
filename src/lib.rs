@@ -13,10 +13,9 @@ use crate::core::{
     fees::FeeConfig,
     price_source::{PriceSourceContainer, fetch_prices},
     pricing_data::PricingData,
+    time::{DURATION_HOUR, Time},
 };
 use axum::{Router, routing::get};
-use chrono::{DateTime, Days, Timelike, Utc};
-use chrono_tz::Europe::Oslo;
 use std::{
     collections::HashMap,
     sync::{Arc, RwLock},
@@ -77,7 +76,7 @@ pub async fn scheduler(state: &AppState) {
             debug!("Wrote price data to shared RwLock");
         }
 
-        let to_recheck = time_until_recheck(Utc::now());
+        let to_recheck = time_until_recheck(Time::now());
         info!("Scheduling recheck to start in {to_recheck} seconds.");
         tokio::time::sleep(Duration::from_secs(to_recheck)).await;
     }
@@ -87,36 +86,19 @@ pub async fn scheduler(state: &AppState) {
 /// This is based on price sources usually publishing data between 12:45—13:05 (Europe/Oslo).
 /// 12:50 is the first attempt to fetch. Maxes out at 3 hours (10800s) incase sources have updated their prices.
 /// Also fetches at 00:05 in order to invalidate expired and thus irrelevant data data.
-fn time_until_recheck(now: DateTime<Utc>) -> u64 {
-    let now = now.with_timezone(&Oslo);
-
-    let mut next_publish_time = now
-        .with_hour(12)
-        .unwrap()
-        .with_minute(50)
-        .unwrap()
-        .with_second(0)
-        .unwrap();
-
-    let next_midnight = now
-        .with_hour(00)
-        .unwrap()
-        .with_minute(05)
-        .unwrap()
-        .with_second(0)
-        .unwrap()
-        .checked_add_days(Days::new(1))
-        .unwrap();
+fn time_until_recheck(now: Time) -> u64 {
+    let mut next_publish_time = now.clock(12, 50, 00);
+    let next_midnight = now.clock(00, 05, 00).plus(DURATION_HOUR * 24);
 
     if now >= next_publish_time {
-        next_publish_time = next_publish_time.checked_add_days(Days::new(1)).unwrap();
+        next_publish_time = next_publish_time.plus(DURATION_HOUR * 24);
     }
 
-    let delta_publish = next_publish_time - now;
-    let delta_midnight = next_midnight - now;
+    let delta_publish = next_publish_time.diff(&now);
+    let delta_midnight = next_midnight.diff(&now);
     let lowest_delta = delta_publish.min(delta_midnight);
 
-    let delta_secs = u64::try_from(lowest_delta.num_seconds())
+    let delta_secs = u64::try_from(lowest_delta.as_secs())
         .expect("Expected time for next recheck to be in the future.");
 
     // Maxes out at 3 hours.
@@ -126,17 +108,12 @@ fn time_until_recheck(now: DateTime<Utc>) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use googletest::prelude::*;
 
     #[gtest]
     fn test_time_until_recheck_publish() {
         expect_that!(
-            time_until_recheck(
-                Oslo.with_ymd_and_hms(2026, 02, 06, 11, 02, 58)
-                    .unwrap()
-                    .to_utc()
-            ),
+            time_until_recheck(Time::date(2026, 02, 06).clock(11, 02, 58)),
             eq(6422) //1h 47min
         );
     }
@@ -144,11 +121,7 @@ mod tests {
     #[gtest]
     fn test_time_until_recheck_midnight() {
         expect_that!(
-            time_until_recheck(
-                Oslo.with_ymd_and_hms(2026, 02, 06, 23, 49, 28)
-                    .unwrap()
-                    .to_utc()
-            ),
+            time_until_recheck(Time::date(2026, 02, 06).clock(23, 49, 28)),
             eq(932) //~15.5min
         );
     }
@@ -156,11 +129,7 @@ mod tests {
     #[gtest]
     fn test_time_until_recheck_max_pre() {
         expect_that!(
-            time_until_recheck(
-                Oslo.with_ymd_and_hms(2026, 02, 06, 01, 02, 58)
-                    .unwrap()
-                    .to_utc()
-            ),
+            time_until_recheck(Time::date(2026, 02, 06).clock(01, 02, 58)),
             eq(10800) //3h
         );
     }
@@ -168,11 +137,7 @@ mod tests {
     #[gtest]
     fn test_time_until_recheck_max_post() {
         expect_that!(
-            time_until_recheck(
-                Oslo.with_ymd_and_hms(2026, 02, 06, 13, 59, 01)
-                    .unwrap()
-                    .to_utc()
-            ),
+            time_until_recheck(Time::date(2026, 02, 06).clock(13, 59, 01)),
             eq(10800) //3h
         );
     }

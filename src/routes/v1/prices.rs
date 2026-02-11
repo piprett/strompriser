@@ -1,4 +1,4 @@
-use crate::{AppState, core::delivery_area::DeliveryArea, routes::v1::ApiError, utils};
+use crate::{AppState, core::delivery_area::DeliveryArea, routes::v1::ApiError};
 use axum::{
     Json,
     extract::{Path, State},
@@ -40,8 +40,8 @@ pub async fn get_prices_for_area(
     debug!("Returning price data");
 
     Ok(Json(PriceOutput {
-        day1: utils::datetime_to_yyyy_mm_dd(price_data.target_start),
-        day2: utils::datetime_to_yyyy_mm_dd(price_data.target_end),
+        day1: price_data.target_start.format_date_iso(),
+        day2: price_data.target_end.format_date_iso(),
         prices: price_data.to_price_by_hour().unwrap(),
     }))
 }

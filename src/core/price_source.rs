@@ -1,10 +1,10 @@
-use std::sync::Arc;
-
-use crate::{
-    core::{delivery_area::DeliveryArea, fees::FeeConfig, pricing_data::PricingData},
-    utils,
+use crate::core::{
+    delivery_area::DeliveryArea,
+    fees::FeeConfig,
+    pricing_data::PricingData,
+    time::{DURATION_HOUR, Time},
 };
-use chrono::{DateTime, Utc};
+use std::sync::Arc;
 use thiserror::Error;
 use tracing::{info, warn};
 
@@ -29,7 +29,7 @@ pub trait PriceSource: Send + Sync {
     /// Fetches price periods for the day of the datetime, from midnight to midnight of the next day (TODO: what tz).
     async fn pricing_data_24h(
         &self,
-        start_day: DateTime<Utc>,
+        start_day: Time,
         area_code: DeliveryArea,
     ) -> Result<PricingData, SourceFetchError>;
 
@@ -57,8 +57,8 @@ pub async fn fetch_prices(
     fee_config: &FeeConfig,
     area: DeliveryArea,
 ) -> PricingData {
-    // TODO: Probably Europe/Oslo ideally
-    let (today_date, tomorrow_date) = utils::get_dates_norway();
+    let today_date = Time::now().start_of_day();
+    let tomorrow_date = today_date.plus(DURATION_HOUR * 24);
     let mut entries = vec![];
 
     for day in [today_date, tomorrow_date].iter() {

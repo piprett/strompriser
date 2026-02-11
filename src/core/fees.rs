@@ -1,9 +1,8 @@
 use crate::core::{
     delivery_area::DeliveryArea,
     pricing_data::{PriceEntry, PricingData},
+    time::Time,
 };
-use chrono::{DateTime, Datelike, Timelike, Utc, Weekday};
-use chrono_tz::Europe::Oslo;
 
 /// Percentage of VAT on everything, including other fees.
 /// Is at 25% and rarely changes.
@@ -57,7 +56,7 @@ impl FeeConfig {
                 .map(|v| {
                     let mut price = v.price_nok;
                     price += CONSUMPTION_TAX;
-                    price += self.get_energy_tax_price(EnergyTax::from_datetime(v.start_time));
+                    price += self.get_energy_tax_price(EnergyTax::from_time(v.start_time));
 
                     if area.has_vat() {
                         price *= VAT_MULTIPLIER;
@@ -84,18 +83,15 @@ pub enum EnergyTax {
 }
 
 impl EnergyTax {
-    /// Selects the correct energy taxation level based on the DateTime supplied.
+    /// Selects the correct energy taxation level based on the [Time] supplied.
     /// Checks the current day and current hour. Weekends and between 22:00-05:59 are considered night.
     /// Automatically converts to the Europe/Oslo timezone and DST, as rules are based on local Norwegian time, not UTC.
-    pub fn from_datetime(datetime_utc: DateTime<Utc>) -> Self {
-        // Updates the timestamps to correct timezone.
-        let datetime_oslo = datetime_utc.with_timezone(&Oslo);
-
-        if matches!(datetime_oslo.weekday(), Weekday::Sat | Weekday::Sun) {
+    pub fn from_time(time: Time) -> Self {
+        if time.is_weekend() {
             return EnergyTax::Night;
         }
 
-        if matches!(datetime_oslo.hour(), 6..22) {
+        if matches!(time.get_hour(), 6..22) {
             EnergyTax::Day
         } else {
             EnergyTax::Night
@@ -107,7 +103,6 @@ impl EnergyTax {
 mod tests {
     use super::*;
     use crate::core::pricing_data::{PriceEntry, PricingData};
-    use chrono::TimeZone;
     use googletest::prelude::*;
 
     /// Utility function for testing. Creates a PricingData with the supplied entries.
@@ -125,8 +120,8 @@ mod tests {
     fn test_fees_increase_price() {
         let periods = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
-            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+            start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         }]);
         let config = FeeConfig::default();
         let with_tax = config.add_fees(&periods, DeliveryArea::NO1);
@@ -138,8 +133,8 @@ mod tests {
     fn test_fees_lower_in_only_no4() {
         let periods_no1 = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
-            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+            start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         }]);
         let config = FeeConfig::default();
         let periods_no2 = periods_no1.clone();
@@ -178,13 +173,13 @@ mod tests {
     fn test_fees_lower_during_night() {
         let day = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
-            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+            start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         }]);
         let night = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
-            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 03, 00, 00).unwrap(),
-            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 04, 00, 00).unwrap(),
+            start_time: Time::date(2025, 10, 17).clock(03, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(04, 00, 00),
         }]);
         let config = FeeConfig::default();
 
@@ -201,13 +196,13 @@ mod tests {
     fn test_fees_low_during_weekend() {
         let day = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
-            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+            start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         }]);
         let weekend = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
-            start_time: Utc.with_ymd_and_hms(2025, 10, 18, 03, 00, 00).unwrap(),
-            end_time: Utc.with_ymd_and_hms(2025, 10, 18, 04, 00, 00).unwrap(),
+            start_time: Time::date(2025, 10, 18).clock(03, 00, 00),
+            end_time: Time::date(2025, 10, 18).clock(04, 00, 00),
         }]);
         let config = FeeConfig::default();
 
@@ -224,13 +219,13 @@ mod tests {
     fn test_price_periods_multiple_entries() {
         let day = PriceEntry {
             price_nok: 1.2,
-            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+            start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         };
         let night = PriceEntry {
             price_nok: 1.2,
-            start_time: Utc.with_ymd_and_hms(2025, 10, 17, 3, 00, 00).unwrap(),
-            end_time: Utc.with_ymd_and_hms(2025, 10, 17, 4, 00, 00).unwrap(),
+            start_time: Time::date(2025, 10, 17).clock(03, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(04, 00, 00),
         };
 
         let config = FeeConfig::default();
@@ -250,8 +245,8 @@ mod tests {
         let periods = PricingData {
             entries: vec![],
             delivery_area: DeliveryArea::NO3,
-            target_start: Utc.with_ymd_and_hms(2025, 10, 17, 0, 00, 00).unwrap(),
-            target_end: Utc.with_ymd_and_hms(2025, 10, 18, 0, 00, 00).unwrap(),
+            target_start: Time::date(2025, 10, 17).clock(00, 00, 00),
+            target_end: Time::date(2025, 10, 18).clock(00, 00, 00),
         };
         let taxed = FeeConfig::default().add_fees(&periods, DeliveryArea::NO3);
         expect_that!(taxed.entries, len(eq(0)));
@@ -322,13 +317,13 @@ mod tests {
         let periods = create_pricing_data(vec![
             PriceEntry {
                 price_nok: 1.2,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 03, 00, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 04, 00, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(03, 00, 00),
+                end_time: Time::date(2025, 10, 17).clock(04, 00, 00),
             },
             PriceEntry {
                 price_nok: 1.2,
-                start_time: Utc.with_ymd_and_hms(2025, 10, 17, 13, 00, 00).unwrap(),
-                end_time: Utc.with_ymd_and_hms(2025, 10, 17, 14, 00, 00).unwrap(),
+                start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+                end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
             },
         ]);
 
@@ -354,19 +349,11 @@ mod tests {
     #[gtest]
     fn test_energy_tax_saturday_is_night() {
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 18, 23, 58, 11)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 18).clock(23, 58, 11)),
             eq(&EnergyTax::Night)
         );
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 18, 13, 58, 11)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 18).clock(13, 58, 11)),
             eq(&EnergyTax::Night)
         );
     }
@@ -374,19 +361,11 @@ mod tests {
     #[gtest]
     fn test_energy_tax_sunday_is_night() {
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 19, 11, 2, 1)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 19).clock(11, 02, 01)),
             eq(&EnergyTax::Night)
         );
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 19, 23, 2, 1)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 19).clock(23, 02, 01)),
             eq(&EnergyTax::Night)
         );
     }
@@ -394,11 +373,7 @@ mod tests {
     #[gtest]
     fn test_energy_tax_night_is_night() {
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 17, 2, 30, 1)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 17).clock(02, 30, 01)),
             eq(&EnergyTax::Night)
         );
     }
@@ -406,11 +381,7 @@ mod tests {
     #[gtest]
     fn test_energy_tax_midnight_is_night() {
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 17, 23, 59, 59)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 17).clock(23, 59, 59)),
             eq(&EnergyTax::Night)
         );
     }
@@ -418,11 +389,7 @@ mod tests {
     #[gtest]
     fn test_energy_tax_evening_is_day() {
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 17, 21, 59, 59)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 17).clock(21, 59, 59)),
             eq(&EnergyTax::Day)
         );
     }
@@ -430,11 +397,7 @@ mod tests {
     #[gtest]
     fn test_energy_tax_noon_is_day() {
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 17, 12, 23, 23)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 17).clock(12, 23, 23)),
             eq(&EnergyTax::Day)
         );
     }
@@ -444,15 +407,11 @@ mod tests {
         // 06:00 Europe/Oslo starts day time
 
         expect_that!(
-            EnergyTax::from_datetime(Utc.with_ymd_and_hms(2025, 10, 17, 05, 00, 00).unwrap()),
-            eq(&EnergyTax::Day)
+            EnergyTax::from_time(Time::date(2025, 10, 17).clock(05, 00, 00)),
+            eq(&EnergyTax::Night)
         );
         expect_that!(
-            EnergyTax::from_datetime(
-                Oslo.with_ymd_and_hms(2025, 10, 17, 06, 00, 00)
-                    .unwrap()
-                    .to_utc()
-            ),
+            EnergyTax::from_time(Time::date(2025, 10, 17).clock(06, 00, 00)),
             eq(&EnergyTax::Day)
         );
     }
