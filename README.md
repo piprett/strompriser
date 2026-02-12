@@ -34,10 +34,11 @@ cross build --target armv7-unknown-linux-musleabihf --release
 
 Configure Strompriser using environment variables or CLI options. Environment variables are recommended.
 
-| Name                          | Environment variable           | Value type    |
-| ----------------------------- | ------------------------------ | ------------- |
-| Energy tax daytime override   | `STROMPRISER_ENERGY_TAX_DAY`   | Float NOK/kWh |
-| Energy tax nighttime override | `STROMPRISER_ENERGY_TAX_NIGHT` | Float NOK/kWh |
+| Name                                 | Environment variable           | Value type                                    |
+| ------------------------------------ | ------------------------------ | --------------------------------------------- |
+| Energy tax daytime override          | `STROMPRISER_ENERGY_TAX_DAY`   | Float NOK/kWh                                 |
+| Energy tax nighttime override        | `STROMPRISER_ENERGY_TAX_NIGHT` | Float NOK/kWh                                 |
+| Delivery areas to fetch and push for | `STROMPRISER_DELIVERY_AREAS`   | Comma seperated list of areas (e.g `NO2,NO3`) |
 
 ## Design decisions
 
