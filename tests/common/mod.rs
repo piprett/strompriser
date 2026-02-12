@@ -1,6 +1,6 @@
 use axum::{Router, response::Response};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, RwLock},
 };
 use strompriser::{
@@ -14,7 +14,7 @@ pub async fn testing_setup() -> Router {
         sources: vec![],
         fee_config: Arc::new(FeeConfig::default()),
         price_data: Arc::new(RwLock::new(HashMap::new())),
-        delivery_areas: vec![DeliveryArea::NO3],
+        delivery_areas: HashSet::from([DeliveryArea::NO3]),
     })
 }
 

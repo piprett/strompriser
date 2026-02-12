@@ -1,11 +1,16 @@
-use std::str::FromStr;
-
 use crate::core::{
     delivery_area::DeliveryArea,
     fees::{DEFAULT_ENERGY_TAX_DAY, DEFAULT_ENERGY_TAX_NIGHT},
 };
 use clap::Parser;
+use std::{collections::HashSet, str::FromStr};
 use tracing::level_filters::LevelFilter;
+
+#[derive(Debug, thiserror::Error, PartialEq)]
+pub enum CliError {
+    #[error("Unable to parse delivery area '{0}'")]
+    DeliveryAreaParseError(String),
+}
 
 #[derive(clap::ValueEnum, Clone, Debug)]
 pub enum LoggingLevel {
@@ -56,28 +61,58 @@ pub struct Settings {
     pub logging: LoggingLevel,
     pub energy_tax_day: f64,
     pub energy_tax_night: f64,
-    pub delivery_areas: Vec<DeliveryArea>,
+    pub delivery_areas: HashSet<DeliveryArea>,
 }
 
-pub fn get_settings() -> Settings {
+pub fn get_settings() -> Result<Settings, CliError> {
     let cli = Cli::parse();
-    Settings {
+    let settings = Settings {
         logging: cli.logging.unwrap_or(LoggingLevel::Info),
         energy_tax_day: cli.energy_tax_day.unwrap_or(DEFAULT_ENERGY_TAX_DAY),
         energy_tax_night: cli.energy_tax_night.unwrap_or(DEFAULT_ENERGY_TAX_NIGHT),
-        delivery_areas: cli
-            .delivery_areas
-            .unwrap_or("NO1,NO2,NO3,NO4,NO5".to_string())
-            .split(",")
-            .map(|x| DeliveryArea::from_str(x).unwrap())
-            .collect(),
+        delivery_areas: parse_delivery_areas(cli.delivery_areas)?,
+    };
+
+    Ok(settings)
+}
+
+/// Parses a string of delivery areas seperated by comma.
+/// Defaults to all the areas. Returns [CliError::DeliveryAreaParseError] when failure to parse.
+/// Silently removes all spaces and duplicate entries.
+/// Useful for parsing [Settings::delivery_areas].
+fn parse_delivery_areas(input: Option<String>) -> Result<HashSet<DeliveryArea>, CliError> {
+    const ALL: &'static str = "NO1,NO2,NO3,NO4,NO5";
+
+    let mut areas_str = input.unwrap_or(ALL.to_string()).replace(" ", "");
+    if areas_str.is_empty() {
+        areas_str = ALL.to_string();
     }
+
+    Ok(areas_str
+        .split(",")
+        .map(|x| -> Result<DeliveryArea, CliError> {
+            Ok(DeliveryArea::from_str(x)
+                .map_err(|_| CliError::DeliveryAreaParseError(x.to_string()))?)
+        })
+        .collect::<Result<HashSet<DeliveryArea>, CliError>>()?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use googletest::prelude::*;
+
+    fn all_delivery_areas() -> HashSet<DeliveryArea> {
+        let mut set = HashSet::new();
+
+        set.insert(DeliveryArea::NO1);
+        set.insert(DeliveryArea::NO2);
+        set.insert(DeliveryArea::NO3);
+        set.insert(DeliveryArea::NO4);
+        set.insert(DeliveryArea::NO5);
+
+        set
+    }
 
     #[gtest]
     fn test_log_level_trace_to_trace() {
@@ -90,5 +125,81 @@ mod tests {
     #[gtest]
     fn test_log_level_none_to_off() {
         expect_that!(LevelFilter::from(LoggingLevel::None), eq(LevelFilter::OFF));
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_none() {
+        expect_that!(parse_delivery_areas(None), ok(eq(&all_delivery_areas())));
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_none_str() {
+        expect_that!(
+            parse_delivery_areas(Some("".to_string())),
+            ok(eq(&all_delivery_areas()))
+        );
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_all_areas() {
+        expect_that!(
+            parse_delivery_areas(Some("NO1,NO2,NO3,NO4,NO5".to_string())),
+            ok(eq(&all_delivery_areas()))
+        );
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_single_area() {
+        expect_that!(
+            parse_delivery_areas(Some("NO3".to_string())),
+            ok(eq(&HashSet::from([DeliveryArea::NO3])))
+        );
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_two_areas() {
+        expect_that!(
+            parse_delivery_areas(Some("NO3,NO1".to_string())),
+            ok(eq(&HashSet::from([DeliveryArea::NO1, DeliveryArea::NO3])))
+        );
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_spaces() {
+        expect_that!(
+            parse_delivery_areas(Some(" NO3, NO1 ".to_string())),
+            ok(eq(&HashSet::from([DeliveryArea::NO1, DeliveryArea::NO3])))
+        );
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_duplicates() {
+        expect_that!(
+            parse_delivery_areas(Some("NO3,NO1,NO3,NO3".to_string())),
+            ok(eq(&HashSet::from([DeliveryArea::NO1, DeliveryArea::NO3])))
+        );
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_unexpected() {
+        expect_that!(
+            parse_delivery_areas(Some("hello world".to_string())),
+            err(eq(&CliError::DeliveryAreaParseError(
+                "helloworld".to_string()
+            )))
+        );
+
+        expect_that!(
+            parse_delivery_areas(Some("NO9".to_string())),
+            err(eq(&CliError::DeliveryAreaParseError("NO9".to_string())))
+        );
+    }
+
+    #[gtest]
+    fn test_parse_delivery_areas_correct_and_unexpected() {
+        expect_that!(
+            parse_delivery_areas(Some("NO2,hello".to_string())),
+            err(eq(&CliError::DeliveryAreaParseError("hello".to_string())))
+        );
     }
 }

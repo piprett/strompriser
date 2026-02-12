@@ -13,7 +13,12 @@ use tracing::info;
 #[tokio::main]
 async fn main() {
     let _ = dotenv();
-    let settings = cli::get_settings();
+    let settings = match cli::get_settings() {
+        Ok(settings) => settings,
+        Err(e) => {
+            panic!("Failure when parsing configuration: {e}");
+        }
+    };
     tracing_subscriber::fmt()
         .with_max_level(settings.logging)
         .init();

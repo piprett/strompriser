@@ -17,7 +17,7 @@ use crate::core::{
 };
 use axum::{Router, routing::get};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, RwLock},
     time::Duration,
 };
@@ -28,7 +28,7 @@ pub struct AppState {
     pub sources: Vec<Arc<PriceSourceContainer>>,
     pub fee_config: Arc<FeeConfig>,
     pub price_data: Arc<RwLock<HashMap<DeliveryArea, PricingData>>>,
-    pub delivery_areas: Vec<DeliveryArea>,
+    pub delivery_areas: HashSet<DeliveryArea>,
 }
 
 pub fn configure_router(app_state: AppState) -> Router {
