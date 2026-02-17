@@ -5,7 +5,7 @@ use crate::core::{
 use serde::Deserialize;
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::Mutex;
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone, Copy)]
 pub enum ForeignCurrency {
@@ -39,10 +39,10 @@ impl CurrencyExchange {
     pub async fn get_or_fetch(&self, from: ForeignCurrency) -> Option<f32> {
         let mut lock = self.rates_to_nok.lock().await;
 
-        if let Some(rate) = lock.get(&from) {
-            if Time::now().diff(&rate.0) < DURATION_HOUR * 24 {
-                return Some(rate.1);
-            }
+        if let Some(rate) = lock.get(&from)
+            && Time::now().diff(&rate.0) < DURATION_HOUR * 24
+        {
+            return Some(rate.1);
         }
 
         fetch_exchange_rate(from)
@@ -87,7 +87,7 @@ async fn fetch_exchange_rate(currency: ForeignCurrency) -> Result<f32, ExchangeR
     let dataset = req
         .data
         .data_sets
-        .get(0)
+        .first()
         .ok_or(ExchangeRateError::MissingData(currency))?;
 
     let series = dataset
@@ -103,7 +103,7 @@ async fn fetch_exchange_rate(currency: ForeignCurrency) -> Result<f32, ExchangeR
         .ok_or(ExchangeRateError::MissingData(currency))?;
 
     let exchange_rate = observation
-        .get(0)
+        .first()
         .ok_or(ExchangeRateError::MissingData(currency))?
         .parse::<f32>()
         .map_err(|_| ExchangeRateError::MissingData(currency))?;

@@ -172,14 +172,13 @@ struct ApiData {
 
 #[derive(Deserialize, Debug)]
 struct ApiFailureReason {
-    code: u64,
     text: String,
 }
 
 #[derive(Deserialize, Debug)]
 struct ApiTimeInterval {
     start: DateTime<Utc>,
-    end: DateTime<Utc>,
+    _end: DateTime<Utc>, // TODO: use
 }
 
 #[derive(Deserialize, Debug)]

@@ -88,20 +88,19 @@ pub fn get_settings() -> Result<Settings, CliError> {
 /// Silently removes all spaces and duplicate entries.
 /// Useful for parsing [Settings::delivery_areas].
 fn parse_delivery_areas(input: Option<String>) -> Result<HashSet<DeliveryArea>, CliError> {
-    const ALL: &'static str = "NO1,NO2,NO3,NO4,NO5";
+    const ALL: &str = "NO1,NO2,NO3,NO4,NO5";
 
     let mut areas_str = input.unwrap_or(ALL.to_string()).replace(" ", "");
     if areas_str.is_empty() {
         areas_str = ALL.to_string();
     }
 
-    Ok(areas_str
+    areas_str
         .split(",")
         .map(|x| -> Result<DeliveryArea, CliError> {
-            Ok(DeliveryArea::from_str(x)
-                .map_err(|_| CliError::DeliveryAreaParseError(x.to_string()))?)
+            DeliveryArea::from_str(x).map_err(|_| CliError::DeliveryAreaParseError(x.to_string()))
         })
-        .collect::<Result<HashSet<DeliveryArea>, CliError>>()?)
+        .collect::<Result<HashSet<DeliveryArea>, CliError>>()
 }
 
 #[cfg(test)]

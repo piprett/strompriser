@@ -119,7 +119,7 @@ impl Time {
         let mut current = self.clock(self.0.hour(), 0, 0);
 
         while &current <= end {
-            hours.push(current.clone());
+            hours.push(current);
             current = current.plus(DURATION_HOUR);
         }
 
@@ -153,7 +153,7 @@ impl From<DateTime<Utc>> for Time {
 
 impl PartialOrd<Time> for Time {
     fn partial_cmp(&self, other: &Time) -> Option<std::cmp::Ordering> {
-        self.0.partial_cmp(&other.0)
+        Some(self.cmp(other))
     }
 }
 

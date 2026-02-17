@@ -96,7 +96,7 @@ impl WhitelistDnsResolver {
             .await
             .map_err(|e| {
                 warn!("Error while resolving DNS domain {domain}. Caused by {e}");
-                return DnsResolverError::Failure(domain.to_string());
+                DnsResolverError::Failure(domain.to_string())
             })?
             .next();
 

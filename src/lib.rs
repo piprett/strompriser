@@ -1,6 +1,7 @@
 //! Strompriser is a robust microservice to fetch and process Norwegian electricity prices.
 
 #![forbid(unsafe_code)]
+#![allow(clippy::zero_prefixed_literal)]
 
 pub mod cli;
 pub mod core;
@@ -106,11 +107,8 @@ fn time_until_recheck(now: Time) -> u64 {
     let delta_midnight = next_midnight.diff(&now);
     let lowest_delta = delta_publish.min(delta_midnight);
 
-    let delta_secs = u64::try_from(lowest_delta.as_secs())
-        .expect("Expected time for next recheck to be in the future.");
-
     // Maxes out at 3 hours.
-    delta_secs.min(3 * 60 * 60)
+    lowest_delta.as_secs().min(3 * 60 * 60)
 }
 
 #[cfg(test)]
