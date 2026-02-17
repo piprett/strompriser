@@ -84,7 +84,11 @@ impl PricingData {
         let mut hours: Vec<f64> = vec![];
 
         if prices_by_hour.len() != 24 {
-            warn!("Unexpected: prices grouped by hour does not have 24 entries");
+            // TODO: No longer relevant
+            warn!(
+                "Unexpected: prices grouped by hour has incorrect length (expected 24, got {})",
+                prices_by_hour.len()
+            );
         }
 
         for index in 0..prices_by_hour.len() {

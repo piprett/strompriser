@@ -9,6 +9,7 @@ pub mod sources;
 pub mod utils;
 
 use crate::core::{
+    currency::CurrencyExchange,
     delivery_area::DeliveryArea,
     fees::FeeConfig,
     price_source::{PriceSourceContainer, fetch_prices},
@@ -29,6 +30,7 @@ pub struct AppState {
     pub fee_config: Arc<FeeConfig>,
     pub price_data: Arc<RwLock<HashMap<DeliveryArea, PricingData>>>,
     pub delivery_areas: HashSet<DeliveryArea>,
+    pub exchange_rates: CurrencyExchange,
 }
 
 pub fn configure_router(app_state: AppState) -> Router {
@@ -65,7 +67,13 @@ pub async fn scheduler(state: &AppState) {
 
         for area in &state.delivery_areas {
             // TODO: unwind panics
-            let pricing_data = fetch_prices(&state.sources, &state.fee_config, *area).await;
+            let pricing_data = fetch_prices(
+                &state.sources,
+                &state.fee_config,
+                *area,
+                &state.exchange_rates,
+            )
+            .await;
             info!("Fetched prices for area {area}");
 
             {

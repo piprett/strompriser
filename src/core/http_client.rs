@@ -13,7 +13,11 @@ use tracing::warn;
 /// Array of all domains permitted to be destination with the default HTTP client.
 /// This helps prevent SSRF attacks in a security in depth approach.
 // TODO: Prevent local IPs (this is not a security issue, as it only aims to block when other measures fail)
-const PERMITTED_DOMAINS: [&str; 1] = ["dataportal-api.nordpoolgroup.com"];
+const PERMITTED_DOMAINS: [&str; 3] = [
+    "dataportal-api.nordpoolgroup.com",
+    "web-api.tp.entsoe.eu",
+    "data.norges-bank.no",
+];
 
 /// User-Agent of requests made by Strompriser. We act in good faith,
 /// and as such make us identifiable to the upstream APIs.

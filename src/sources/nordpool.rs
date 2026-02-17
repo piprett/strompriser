@@ -1,3 +1,4 @@
+use crate::core::currency::CurrencyExchange;
 use crate::core::delivery_area::DeliveryArea;
 use crate::core::http_client::HTTP_CLIENT;
 use crate::core::price_source::PriceSource;
@@ -49,6 +50,7 @@ impl PriceSource for NordPoolPriceSource {
         &self,
         start_day: Time,
         area_code: DeliveryArea,
+        _exchange_rates: &CurrencyExchange,
     ) -> Result<PricingData, SourceFetchError> {
         let url = get_api_url(area_code, start_day);
         debug!("Nord Pool url is {url}");

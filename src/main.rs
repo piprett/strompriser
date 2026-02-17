@@ -5,8 +5,8 @@ use std::{
 };
 use strompriser::{
     AppState, cli, configure_router,
-    core::{fees::FeeConfig, price_source::PriceSourceContainer},
-    sources::nordpool::NordPoolPriceSource,
+    core::{currency::CurrencyExchange, fees::FeeConfig, price_source::PriceSourceContainer},
+    sources::{entsoe::EntsoePriceSource, nordpool::NordPoolPriceSource},
 };
 use tracing::info;
 
@@ -27,10 +27,16 @@ async fn main() {
     info!("-----------");
     info!("");
 
-    let price_sources: Vec<Arc<PriceSourceContainer>> = vec![Arc::new(PriceSourceContainer::new(
-        "Nord Pool",
-        Box::new(NordPoolPriceSource {}),
-    ))];
+    let mut price_sources: Vec<Arc<PriceSourceContainer>> = vec![Arc::new(
+        PriceSourceContainer::new("Nord Pool", Box::new(NordPoolPriceSource {})),
+    )];
+
+    if let Some(key) = settings.entsoe_api_key {
+        price_sources.push(Arc::new(PriceSourceContainer::new(
+            "ENTSO-E",
+            Box::new(EntsoePriceSource::new(&key)),
+        )));
+    }
 
     info!("Price sources ({}):", price_sources.len());
     for price_source in &price_sources {
@@ -55,6 +61,7 @@ async fn main() {
         }),
         price_data: Arc::new(RwLock::new(HashMap::new())),
         delivery_areas: settings.delivery_areas,
+        exchange_rates: CurrencyExchange::default(),
     };
 
     let http_state = state.clone();

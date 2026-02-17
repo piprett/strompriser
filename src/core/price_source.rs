@@ -1,4 +1,5 @@
 use crate::core::{
+    currency::CurrencyExchange,
     delivery_area::DeliveryArea,
     fees::FeeConfig,
     pricing_data::PricingData,
@@ -14,14 +15,26 @@ pub enum SourceFetchError {
     #[error("Generic HTTP request failure")]
     GenericRequestFailure(#[from] reqwest::Error),
 
-    #[error("Unable to deserialize data from API")]
-    DeserializationError(#[from] serde_json::Error),
+    #[error("Unable to deserialize JSON data from API: {0}")]
+    JsonDeserializationError(#[from] serde_json::Error),
+
+    #[error("Unable to deserialize XML data from API: {0}")]
+    XmlDeserializationError(#[from] quick_xml::DeError),
 
     #[error("Missing data for specified area code ({0})")]
     MissingForArea(DeliveryArea),
 
     #[error("No data for requested time")]
     MissingForDate,
+
+    #[error("Upstream unexpected server error")]
+    ServerError,
+
+    #[error("Not permitted by upstream API to make request")]
+    Unauthorized,
+
+    #[error("Unable to fetch required exchange rate")]
+    MissingExchangeRate,
 }
 
 #[async_trait::async_trait]
@@ -31,6 +44,7 @@ pub trait PriceSource: Send + Sync {
         &self,
         start_day: Time,
         area_code: DeliveryArea,
+        exchange_rates: &CurrencyExchange,
     ) -> Result<PricingData, SourceFetchError>;
 
     /// Validates if the source configuration is valid.
@@ -56,6 +70,7 @@ pub async fn fetch_prices(
     sources: &Vec<Arc<PriceSourceContainer>>,
     fee_config: &FeeConfig,
     area: DeliveryArea,
+    currency_exchange: &CurrencyExchange,
 ) -> PricingData {
     let today_date = Time::now().start_of_day();
     let tomorrow_date = today_date.plus(DURATION_HOUR * 24);
@@ -66,7 +81,11 @@ pub async fn fetch_prices(
         for price_source in sources {
             info!("Fetching prices using {}", price_source.name);
 
-            let day = match price_source.source.pricing_data_24h(*day, area).await {
+            let day = match price_source
+                .source
+                .pricing_data_24h(*day, area, currency_exchange)
+                .await
+            {
                 Ok(today) => today,
                 Err(err) => {
                     warn!(

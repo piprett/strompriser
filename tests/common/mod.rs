@@ -5,7 +5,7 @@ use std::{
 };
 use strompriser::{
     AppState, configure_router,
-    core::{delivery_area::DeliveryArea, fees::FeeConfig},
+    core::{currency::CurrencyExchange, delivery_area::DeliveryArea, fees::FeeConfig},
 };
 
 #[bon::builder]
@@ -15,6 +15,7 @@ pub async fn testing_setup() -> Router {
         fee_config: Arc::new(FeeConfig::default()),
         price_data: Arc::new(RwLock::new(HashMap::new())),
         delivery_areas: HashSet::from([DeliveryArea::NO3]),
+        exchange_rates: CurrencyExchange::default(),
     })
 }
 

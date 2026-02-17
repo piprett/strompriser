@@ -55,6 +55,11 @@ pub struct Cli {
     /// Example: NO2,NO3
     #[arg(long, env = "STROMPRISER_DELIVERY_AREAS")]
     pub delivery_areas: Option<String>,
+
+    /// Optional API key to use with the ENTSO-E Transparency API price source.
+    /// The source will be disabled unless an API key is configured.
+    #[arg(long, env = "STROMPRISER_ENTSOE_API_KEY")]
+    pub entsoe_api_key: Option<String>,
 }
 
 pub struct Settings {
@@ -62,6 +67,7 @@ pub struct Settings {
     pub energy_tax_day: f64,
     pub energy_tax_night: f64,
     pub delivery_areas: HashSet<DeliveryArea>,
+    pub entsoe_api_key: Option<String>,
 }
 
 pub fn get_settings() -> Result<Settings, CliError> {
@@ -71,6 +77,7 @@ pub fn get_settings() -> Result<Settings, CliError> {
         energy_tax_day: cli.energy_tax_day.unwrap_or(DEFAULT_ENERGY_TAX_DAY),
         energy_tax_night: cli.energy_tax_night.unwrap_or(DEFAULT_ENERGY_TAX_NIGHT),
         delivery_areas: parse_delivery_areas(cli.delivery_areas)?,
+        entsoe_api_key: cli.entsoe_api_key,
     };
 
     Ok(settings)

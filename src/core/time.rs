@@ -84,6 +84,19 @@ impl Time {
         self.0.format("%Y-%m-%d").to_string()
     }
 
+    /// Formats the [Time] with the supplied pattern.
+    /// Supports %Y (year) %m (month) %d (day) %H (hour) %M (minute) %S (second).
+    /// Those format placeholders are padded with zero.
+    pub fn format(&self, pattern: &str) -> String {
+        self.0.format(pattern).to_string()
+    }
+
+    /// Formats the [Time] with the supplied pattern, **in UTC**.
+    /// Supports the same placeholders as [Time::format].
+    pub fn format_utc(&self, pattern: &str) -> String {
+        self.0.with_timezone(&Utc).format(pattern).to_string()
+    }
+
     /// Gets the hour of the [Time], zero-indexed (0-23).
     pub fn get_hour(&self) -> u32 {
         self.0.hour()
@@ -119,6 +132,8 @@ impl Time {
     }
 
     /// Returns the [Duration] of difference between the two [Time]s.
+    /// [self] must be **after** the supplied [Time].
+    // TODO: use min-max
     pub fn diff(&self, other: &Time) -> Duration {
         (self.0 - other.0).to_std().unwrap()
     }
@@ -277,6 +292,26 @@ mod tests {
         expect_that!(Time::date(10, 3, 4).format_date_iso(), eq("0010-03-04"));
         expect_that!(Time::date(2037, 11, 1).format_date_iso(), eq("2037-11-01"));
         expect_that!(Time::date(2037, 8, 16).format_date_iso(), eq("2037-08-16"));
+    }
+
+    // Time::format
+
+    #[gtest]
+    fn test_format_single_digit() {
+        expect_that!(
+            Time::date(2037, 1, 1).clock(1, 5, 9).format("%Y%m%d%H%M%S"),
+            eq("20370101010509")
+        )
+    }
+
+    #[gtest]
+    fn test_format_double_digit() {
+        expect_that!(
+            Time::date(2037, 11, 22)
+                .clock(21, 54, 11)
+                .format("%Y-%m/%d %H %M"),
+            eq("2037-11/22 21 54")
+        )
     }
 
     // Time::get_hour
