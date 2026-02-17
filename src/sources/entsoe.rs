@@ -208,7 +208,7 @@ mod tests {
 
     #[gtest]
     fn test_get_api_url_first_day() {
-        let url = EntsoePriceSource::new("").get_api_url(
+        let url = EntsoePriceSource::new("fake-api-key").get_api_url(
             DeliveryArea::NO1,
             Time::date(0001, 01, 01).clock(00, 00, 00),
             Time::date(0001, 01, 02).clock(00, 00, 00),
@@ -216,14 +216,14 @@ mod tests {
         expect_that!(
             url,
             eq(
-                "https://web-api.tp.entsoe.eu/api?documentType=A44&out_Domain=10YNO-1--------2&in_Domain=10YNO-1--------2&periodStart=000101010000&periodEnd=000101020000"
+                "https://web-api.tp.entsoe.eu/api?documentType=A44&out_Domain=10YNO-1--------2&in_Domain=10YNO-1--------2&periodStart=000012312306&periodEnd=000101012306&securityToken=fake-api-key"
             )
         );
     }
 
     #[gtest]
     fn test_get_api_url_last_day() {
-        let url = EntsoePriceSource::new("").get_api_url(
+        let url = EntsoePriceSource::new("fake-api-key").get_api_url(
             DeliveryArea::NO1,
             Time::date(2025, 12, 29).clock(00, 00, 00),
             Time::date(2025, 12, 30).clock(00, 00, 00),
@@ -231,7 +231,7 @@ mod tests {
         expect_that!(
             url,
             eq(
-                "https://web-api.tp.entsoe.eu/api?documentType=A44&out_Domain=10YNO-1--------2&in_Domain=10YNO-1--------2&periodStart=202512290000&periodEnd=202512300000"
+                "https://web-api.tp.entsoe.eu/api?documentType=A44&out_Domain=10YNO-1--------2&in_Domain=10YNO-1--------2&periodStart=202512282300&periodEnd=202512292300&securityToken=fake-api-key"
             )
         );
     }
@@ -239,7 +239,7 @@ mod tests {
     #[gtest]
     fn test_get_api_url_custom_base() {
         let url = EntsoePriceSource {
-            api_key: "".to_string(),
+            api_key: "fake-api-key".to_string(),
             base_url: "https://example.com/".to_string(),
         }
         .get_api_url(
@@ -250,7 +250,7 @@ mod tests {
         expect_that!(
             url,
             eq(
-                "https://example.com/api?documentType=A44&out_Domain=10YNO-1--------2&in_Domain=10YNO-1--------2&periodStart=202512290000&periodEnd=202512300000"
+                "https://example.com/api?documentType=A44&out_Domain=10YNO-1--------2&in_Domain=10YNO-1--------2&periodStart=202512282300&periodEnd=202512292300&securityToken=fake-api-key"
             )
         );
     }
