@@ -51,7 +51,3 @@ Timezone is generally in UTC in as much as the program as possible. In locations
 To ensure a robust and consistent experience with as few bugs as possible, Strompriser is developed with a suite of unit tests and integration tests. [`googletest`](https://docs.rs/googletest/latest/googletest/) is used as assertion library. It is recommended to use [`nextest`](https://nexte.st/) to execute the tests, however `cargo test` can also be used.
 
 A combination of unit tests and integrations tests is used. The unit tests test a standalone function or piece of code. These tests are located in the bottom of sourcecode files. The most important tests are the integration tests, these test the software in action, what _actually_ happens. Integration tests are located in the `/test` folder of the project.
-
-## Contributions and licensing
-
-Strompriser is primarily designed to fit the creator's requirements. Issues and bug reports are welcome. Code contributions too are welcome, however beware of the scope of the project. The project is licensed under the [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/). This is means that in general, anyone may use the software for whatever they please, with attribution. It also means that anyone is permitted to fork the project and make adjustments as they see fit.
