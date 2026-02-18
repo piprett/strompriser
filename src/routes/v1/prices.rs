@@ -4,7 +4,7 @@ use axum::{
     extract::{Path, State},
 };
 use serde::Serialize;
-use tracing::debug;
+use tracing::{debug, warn};
 
 #[derive(Debug, Serialize)]
 pub struct PriceOutput {
@@ -37,11 +37,18 @@ pub async fn get_prices_for_area(
         .ok_or(ApiError::NoPriceData)?
         .clone();
 
-    debug!("Returning price data");
+    let by_hour = price_data.to_price_by_hour().unwrap();
+
+    if by_hour.len() != 48 {
+        warn!(
+            "Unexpected: prices grouped by hour has incorrect length (expected 48, got {})",
+            by_hour.len()
+        );
+    }
 
     Ok(Json(PriceOutput {
         day1: price_data.target_start.format_date_iso(),
         day2: price_data.target_end.format_date_iso(),
-        prices: price_data.to_price_by_hour().unwrap(),
+        prices: by_hour,
     }))
 }

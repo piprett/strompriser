@@ -3,7 +3,7 @@ use crate::{
     utils,
 };
 use std::collections::HashMap;
-use tracing::{debug, warn};
+use tracing::debug;
 
 /// A time slot with a defined price.
 #[derive(Debug, Clone)]
@@ -82,14 +82,6 @@ impl PricingData {
         }
 
         let mut hours: Vec<f64> = vec![];
-
-        if prices_by_hour.len() != 24 {
-            // TODO: No longer relevant
-            warn!(
-                "Unexpected: prices grouped by hour has incorrect length (expected 24, got {})",
-                prices_by_hour.len()
-            );
-        }
 
         for index in 0..prices_by_hour.len() {
             let grouped = prices_by_hour
