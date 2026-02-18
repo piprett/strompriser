@@ -132,10 +132,13 @@ impl Time {
     }
 
     /// Returns the [Duration] of difference between the two [Time]s.
-    /// [self] must be **after** the supplied [Time].
-    // TODO: use min-max
+    /// The [self] can be before or after the [Time], the difference is positive regardless.
     pub fn diff(&self, other: &Time) -> Duration {
-        (self.0 - other.0).to_std().unwrap()
+        let min = self.0.min(other.0);
+        let max = self.0.max(other.0);
+        (max - min)
+            .to_std()
+            .expect("duration is positive due to min-max")
     }
 }
 
@@ -395,6 +398,48 @@ mod tests {
         expect_that!(
             between.get(0).unwrap(),
             eq(&Time::date(2024, 5, 4).clock(5, 0, 0))
+        );
+    }
+
+    // Time::diff
+
+    #[gtest]
+    fn test_diff_min_max() {
+        expect_that!(
+            Time::date(2026, 02, 18)
+                .clock(16, 12, 55)
+                .diff(&Time::date(2026, 02, 18).clock(20, 12, 57)),
+            eq(4 * DURATION_HOUR + Duration::from_secs(2))
+        );
+    }
+
+    #[gtest]
+    fn test_diff_max_min() {
+        expect_that!(
+            Time::date(2026, 02, 18)
+                .clock(20, 12, 57)
+                .diff(&Time::date(2026, 02, 18).clock(16, 12, 55)),
+            eq(4 * DURATION_HOUR + Duration::from_secs(2))
+        );
+    }
+
+    #[gtest]
+    fn test_diff_cross_day() {
+        expect_that!(
+            Time::date(2026, 02, 18)
+                .clock(16, 16, 57)
+                .diff(&Time::date(2026, 03, 02).clock(16, 16, 57)),
+            eq(12 * 24 * DURATION_HOUR)
+        );
+    }
+
+    #[gtest]
+    fn test_diff_same() {
+        expect_that!(
+            Time::date(2026, 02, 18)
+                .clock(16, 16, 57)
+                .diff(&Time::date(2026, 02, 18).clock(16, 16, 57)),
+            eq(0 * DURATION_HOUR)
         );
     }
 }

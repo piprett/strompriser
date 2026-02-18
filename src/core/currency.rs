@@ -40,7 +40,7 @@ impl CurrencyExchange {
         let mut lock = self.rates_to_nok.lock().await;
 
         if let Some(rate) = lock.get(&from)
-            && Time::now().diff(&rate.0) < DURATION_HOUR * 24
+            && rate.0.diff(&Time::now()) < DURATION_HOUR * 24
         {
             return Some(rate.1);
         }
