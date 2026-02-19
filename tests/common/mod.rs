@@ -5,13 +5,16 @@ use std::{
 };
 use strompriser::{
     AppState, configure_router,
-    core::{currency::CurrencyExchange, delivery_area::DeliveryArea, fees::FeeConfig},
+    core::{
+        currency::CurrencyExchange, delivery_area::DeliveryArea, fees::FeeConfig,
+        price_source::PriceSourceContainer,
+    },
 };
 
 #[bon::builder]
-pub async fn testing_setup() -> Router {
+pub async fn testing_setup(sources: Option<Vec<Arc<PriceSourceContainer>>>) -> Router {
     configure_router(AppState {
-        sources: vec![],
+        sources: sources.unwrap_or(vec![]),
         fee_config: Arc::new(FeeConfig::default()),
         price_data: Arc::new(RwLock::new(HashMap::new())),
         delivery_areas: HashSet::from([DeliveryArea::NO3]),

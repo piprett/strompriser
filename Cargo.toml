@@ -31,3 +31,4 @@ tracing-subscriber = "0.3.22"
 
 [dev-dependencies]
 googletest = "0.14.2"
+wiremock = "0.6.5"

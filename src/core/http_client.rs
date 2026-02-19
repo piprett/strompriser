@@ -4,7 +4,7 @@
 use reqwest::{Client, ClientBuilder, Url, dns, redirect};
 use std::{
     net::SocketAddr,
-    sync::{Arc, LazyLock},
+    sync::{Arc, LazyLock, OnceLock},
     time::Duration,
 };
 use thiserror::Error;
@@ -23,14 +23,26 @@ const PERMITTED_DOMAINS: [&str; 3] = [
 /// and as such make us identifiable to the upstream APIs.
 const USER_AGENT: &str = concat!("Strompriser/", env!("CARGO_PKG_VERSION"));
 
+/// Allows disabling protections, such as in tests.
+/// When not set, it will default to protections being on.
+/// When set to false, protections will be on.
+/// Only when set to true, protections will be disabled.
+pub static DISABLE_HTTP_PROTECTIONS: OnceLock<bool> = OnceLock::new();
+
 pub static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
-    get_reqwest_client_builder()
+    let protections_enabled = !DISABLE_HTTP_PROTECTIONS.get_or_init(|| false);
+
+    if !protections_enabled {
+        warn!("HTTP protections has been disabled. This should only be used during development!");
+    }
+
+    get_reqwest_client_builder(protections_enabled)
         .build()
         .expect("Unable to build HTTP client")
 });
 
-fn get_reqwest_client_builder() -> ClientBuilder {
-    Client::builder()
+fn get_reqwest_client_builder(protections_enabled: bool) -> ClientBuilder {
+    let mut client = Client::builder()
         .user_agent(USER_AGENT)
         .timeout(Duration::from_secs(5))
         .redirect(redirect::Policy::custom(
@@ -39,11 +51,17 @@ fn get_reqwest_client_builder() -> ClientBuilder {
                 Err(msg) => attempt.error(msg),
             },
         ))
-        .dns_resolver(WhitelistDnsResolver {
-            permitted: Arc::new(PERMITTED_DOMAINS),
-        })
-        .https_only(true)
-        .referer(false)
+        .referer(false);
+
+    if protections_enabled {
+        client = client
+            .dns_resolver(WhitelistDnsResolver {
+                permitted: Arc::new(PERMITTED_DOMAINS),
+            })
+            .https_only(true);
+    }
+
+    client
 }
 
 fn redirection_policy(target: &Url, previous: &[Url]) -> Result<(), String> {
