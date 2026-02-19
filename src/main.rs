@@ -28,7 +28,7 @@ async fn main() {
     info!("");
 
     let mut price_sources: Vec<Arc<PriceSourceContainer>> = vec![Arc::new(
-        PriceSourceContainer::new("Nord Pool", Box::new(NordPoolPriceSource {})),
+        PriceSourceContainer::new("Nord Pool", Box::new(NordPoolPriceSource::default())),
     )];
 
     if let Some(key) = settings.entsoe_api_key {

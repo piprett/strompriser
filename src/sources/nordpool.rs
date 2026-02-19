@@ -13,7 +13,38 @@ use std::collections::HashMap;
 use tracing::debug;
 
 #[derive(Debug)]
-pub struct NordPoolPriceSource {}
+pub struct NordPoolPriceSource {
+    base_url: String,
+}
+
+impl NordPoolPriceSource {
+    /// Creates a new instance of the Nord Pool price source, with a custom base URL.
+    /// See [NordPoolPriceSource::default] to use the default base URL.
+    // Useful for integration testing.
+    pub fn new_with_base_url(base_url: &str) -> Self {
+        NordPoolPriceSource {
+            base_url: base_url.into(),
+        }
+    }
+
+    fn get_api_url(&self, area_code: DeliveryArea, date: Time) -> String {
+        let url = format!(
+            "{}api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area_code}&date={}",
+            self.base_url,
+            date.format_date_iso()
+        );
+
+        url
+    }
+}
+
+impl Default for NordPoolPriceSource {
+    fn default() -> Self {
+        NordPoolPriceSource {
+            base_url: "https://dataportal-api.nordpoolgroup.com/".to_string(),
+        }
+    }
+}
 
 /// The interesting fields of the API response from the Nord Pool DayAhead API.
 /// The fields that aren't included:
@@ -52,7 +83,7 @@ impl PriceSource for NordPoolPriceSource {
         area_code: DeliveryArea,
         _exchange_rates: &CurrencyExchange,
     ) -> Result<PricingData, SourceFetchError> {
-        let url = get_api_url(area_code, start_day);
+        let url = self.get_api_url(area_code, start_day);
         debug!("Nord Pool url is {url}");
 
         let request = HTTP_CLIENT.get(url).send().await?;
@@ -93,15 +124,6 @@ impl PriceSource for NordPoolPriceSource {
     }
 }
 
-fn get_api_url(area_code: DeliveryArea, date: Time) -> String {
-    let url = format!(
-        "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area_code}&date={}",
-        date.format_date_iso()
-    );
-
-    url
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,12 +132,38 @@ mod tests {
     #[gtest]
     fn test_api_url() {
         expect_that!(
-            get_api_url(
+            NordPoolPriceSource::default().get_api_url(
                 DeliveryArea::NO1,
                 Time::date(2024, 05, 04).clock(11, 54, 01)
             ),
             eq(
                 "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea=NO1&date=2024-05-04"
+            )
+        );
+    }
+
+    #[gtest]
+    fn test_api_url_laster_second() {
+        expect_that!(
+            NordPoolPriceSource::default().get_api_url(
+                DeliveryArea::NO1,
+                Time::date(2024, 11, 12).clock(23, 59, 59)
+            ),
+            eq(
+                "https://dataportal-api.nordpoolgroup.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea=NO1&date=2024-11-12"
+            )
+        );
+    }
+
+    #[gtest]
+    fn test_api_url_custom_base() {
+        expect_that!(
+            NordPoolPriceSource::new_with_base_url("https://example.com/").get_api_url(
+                DeliveryArea::NO1,
+                Time::date(2024, 05, 04).clock(11, 54, 01)
+            ),
+            eq(
+                "https://example.com/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea=NO1&date=2024-05-04"
             )
         );
     }
