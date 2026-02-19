@@ -3,7 +3,7 @@ use crate::core::{
     delivery_area::DeliveryArea,
     fees::FeeConfig,
     pricing_data::PricingData,
-    time::{DURATION_HOUR, Time},
+    time::{DURATION_24HOUR, Time},
 };
 use std::sync::Arc;
 use thiserror::Error;
@@ -73,7 +73,7 @@ pub async fn fetch_prices(
     currency_exchange: &CurrencyExchange,
 ) -> PricingData {
     let today_date = Time::now().start_of_day();
-    let tomorrow_date = today_date.plus(DURATION_HOUR * 24);
+    let tomorrow_date = today_date.plus(DURATION_24HOUR);
     let mut entries = vec![];
 
     for day in [today_date, tomorrow_date].iter() {

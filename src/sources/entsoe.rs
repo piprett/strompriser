@@ -8,7 +8,7 @@ use crate::core::{
     http_client::HTTP_CLIENT,
     price_source::{PriceSource, SourceFetchError},
     pricing_data::{PriceEntry, PricingData},
-    time::{DURATION_HOUR, Time},
+    time::{DURATION_15MIN, DURATION_24HOUR, Time},
 };
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -51,7 +51,7 @@ impl PriceSource for EntsoePriceSource {
         area_code: DeliveryArea,
         exchange_rates: &CurrencyExchange,
     ) -> Result<PricingData, SourceFetchError> {
-        let url = self.get_api_url(area_code, start_day, start_day.plus(DURATION_HOUR * 24));
+        let url = self.get_api_url(area_code, start_day, start_day.plus(DURATION_24HOUR));
         // debug!("ENTSO-E url is {url}"); // TODO: Add logging without leaking API-key
 
         // Off-spec authentication method, header `SECURITY_TOKEN`.
@@ -95,7 +95,7 @@ impl PriceSource for EntsoePriceSource {
             delivery_area: area_code,
             entries: vec![],
             target_start: start,
-            target_end: start.plus(DURATION_HOUR * 24),
+            target_end: start.plus(DURATION_24HOUR),
         };
 
         let exchange_rate: f32 = exchange_rates
@@ -115,7 +115,7 @@ impl PriceSource for EntsoePriceSource {
                     .expect("Expected price entry to exist when position is >1");
 
                 let skipped_count = point.position - last_position - 1;
-                period.end_time = period.end_time.plus((DURATION_HOUR / 4) * skipped_count);
+                period.end_time = period.end_time.plus(DURATION_15MIN * skipped_count);
                 debug!(
                     "Increasing end time of period starting at {:?} due to {skipped_count} skipped entries. New end is {:?}",
                     period.start_time, period.end_time
@@ -127,8 +127,8 @@ impl PriceSource for EntsoePriceSource {
             let price_eur = point.price / 1000f64;
             // point.position is the index in 15 minute intervals, 1-based indexing
             // TODO: 15min is included in the XML somewhere
-            let point_start = start.plus((DURATION_HOUR / 4) * (point.position - 1));
-            let point_end = point_start.plus(DURATION_HOUR / 4);
+            let point_start = start.plus(DURATION_15MIN * (point.position - 1));
+            let point_end = point_start.plus(DURATION_15MIN);
 
             debug!("Pushing {price_eur}€ for {point_start:?}—{point_end:?}");
             periods.entries.push(PriceEntry {

@@ -15,7 +15,7 @@ use crate::core::{
     fees::FeeConfig,
     price_source::{PriceSourceContainer, fetch_prices},
     pricing_data::PricingData,
-    time::{DURATION_HOUR, Time},
+    time::{DURATION_24HOUR, DURATION_HOUR, Time},
 };
 use axum::{Router, routing::get};
 use std::{
@@ -86,21 +86,24 @@ pub async fn scheduler(state: &AppState) {
         }
 
         let to_recheck = time_until_recheck(Time::now());
-        info!("Scheduling recheck to start in {to_recheck} seconds.");
-        tokio::time::sleep(Duration::from_secs(to_recheck)).await;
+        info!(
+            "Scheduling recheck to start in {} seconds.",
+            to_recheck.as_secs()
+        );
+        tokio::time::sleep(to_recheck).await;
     }
 }
 
-/// Returns the ca. amount of seconds until the next recheck shall be performed.
+/// Returns the ca. duration until the next recheck shall be performed.
 /// This is based on price sources usually publishing data between 12:45—13:05 (Europe/Oslo).
 /// 12:50 is the first attempt to fetch. Maxes out at 3 hours (10800s) incase sources have updated their prices.
 /// Also fetches at 00:05 in order to invalidate expired and thus irrelevant data data.
-fn time_until_recheck(now: Time) -> u64 {
+fn time_until_recheck(now: Time) -> Duration {
     let mut next_publish_time = now.clock(12, 50, 00);
-    let next_midnight = now.clock(00, 05, 00).plus(DURATION_HOUR * 24);
+    let next_midnight = now.clock(00, 05, 00).plus(DURATION_24HOUR);
 
     if now >= next_publish_time {
-        next_publish_time = next_publish_time.plus(DURATION_HOUR * 24);
+        next_publish_time = next_publish_time.plus(DURATION_24HOUR);
     }
 
     let delta_publish = next_publish_time.diff(&now);
@@ -108,7 +111,7 @@ fn time_until_recheck(now: Time) -> u64 {
     let lowest_delta = delta_publish.min(delta_midnight);
 
     // Maxes out at 3 hours.
-    lowest_delta.as_secs().min(3 * 60 * 60)
+    lowest_delta.min(DURATION_HOUR * 3)
 }
 
 #[cfg(test)]
@@ -120,7 +123,7 @@ mod tests {
     fn test_time_until_recheck_publish() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(11, 02, 58)),
-            eq(6422) //1h 47min
+            eq(Duration::from_secs(6422)) //1h 47min
         );
     }
 
@@ -128,7 +131,7 @@ mod tests {
     fn test_time_until_recheck_midnight() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(23, 49, 28)),
-            eq(932) //~15.5min
+            eq(Duration::from_secs(932)) //~15.5min
         );
     }
 
@@ -136,7 +139,7 @@ mod tests {
     fn test_time_until_recheck_max_pre() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(01, 02, 58)),
-            eq(10800) //3h
+            eq(Duration::from_secs(10800)) //3h
         );
     }
 
@@ -144,7 +147,7 @@ mod tests {
     fn test_time_until_recheck_max_post() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(13, 59, 01)),
-            eq(10800) //3h
+            eq(Duration::from_secs(10800)) //3h
         );
     }
 }

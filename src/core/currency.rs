@@ -1,6 +1,6 @@
 use crate::core::{
     http_client::HTTP_CLIENT,
-    time::{DURATION_HOUR, Time},
+    time::{DURATION_24HOUR, Time},
 };
 use serde::Deserialize;
 use std::{collections::HashMap, sync::Arc};
@@ -40,7 +40,7 @@ impl CurrencyExchange {
         let mut lock = self.rates_to_nok.lock().await;
 
         if let Some(rate) = lock.get(&from)
-            && rate.0.diff(&Time::now()) < DURATION_HOUR * 24
+            && rate.0.diff(&Time::now()) < DURATION_24HOUR
         {
             return Some(rate.1);
         }

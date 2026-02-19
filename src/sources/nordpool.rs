@@ -4,12 +4,12 @@ use crate::core::http_client::HTTP_CLIENT;
 use crate::core::price_source::PriceSource;
 use crate::core::price_source::SourceFetchError;
 use crate::core::pricing_data::{PriceEntry, PricingData};
+use crate::core::time::DURATION_24HOUR;
 use crate::core::time::Time;
 use chrono::{DateTime, Utc};
 use reqwest::StatusCode;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::time::Duration;
 use tracing::debug;
 
 #[derive(Debug)]
@@ -66,7 +66,7 @@ impl PriceSource for NordPoolPriceSource {
             delivery_area: area_code,
             entries: vec![],
             target_start: start,
-            target_end: start.plus(Duration::from_secs(60 * 60 * 24)), // 24h
+            target_end: start.plus(DURATION_24HOUR), // 24h
         };
 
         for price in result.multi_area_entries.iter() {

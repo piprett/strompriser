@@ -7,8 +7,12 @@ use chrono::{DateTime, Datelike, TimeZone, Timelike, Utc, Weekday};
 use chrono_tz::{Europe::Oslo, Tz};
 use std::time::Duration;
 
+/// A [std::time::Duration] of 15 minutes. Useful for [Time::plus].
+pub const DURATION_15MIN: Duration = Duration::from_secs(15 * 60);
 /// A [std::time::Duration] of one hour. Useful for [Time::plus].
 pub const DURATION_HOUR: Duration = Duration::from_secs(60 * 60);
+/// A [std::time::Duration] of 24 hours (one day). Useful for [Time::plus].
+pub const DURATION_24HOUR: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// An instant point in time, stored in the Europe/Oslo timezone.
 /// Microseconds or smaller are not accounted for, as those are insignificant for our usecases.
@@ -429,7 +433,7 @@ mod tests {
             Time::date(2026, 02, 18)
                 .clock(16, 16, 57)
                 .diff(&Time::date(2026, 03, 02).clock(16, 16, 57)),
-            eq(12 * 24 * DURATION_HOUR)
+            eq(12 * DURATION_24HOUR)
         );
     }
 
