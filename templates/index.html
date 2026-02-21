@@ -1,26 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Strompriser » Dashboard</title>
+    <title>Strompriser</title>
   </head>
   <body>
     <main>
       <h1>Strompriser</h1>
-
-      <section>
-        {% for source in sources %}
-        <article class="{% if source.status == SourceStatus::CONFIG %}disabled{% endif %}">
-          <h3>{{source.name}}</h3>
-          <div class="status">
-            <span
-              class="{% match source.status %} {% when SourceStatus::CONFIG %} gray {% endwhen %} {% when SourceStatus::ERR %} red {% endwhen %} {% when SourceStatus::OK %} green {% endwhen %} {% endmatch %}"></span>
-            <p>{{source.status}}</p>
-          </div>
-        </article>
-        {% endfor %}
-      </section>
+      <p>Robust microservice to fetch and process Norwegian electricity prices</p>
+      <div class="status">
+        <span></span>
+        <p>Operational</p>
+      </div>
     </main>
   </body>
   <style>
@@ -28,54 +20,32 @@
     body {
       margin: 0;
       padding: 0;
-      background-color: #0e1117;
+      background-color: #010409;
       color: white;
       font-family: system-ui;
+      height: 100%;
+      width: 100%;
     }
 
     body {
-      padding: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     main {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 42px;
+      transform: translateY(-50%);
     }
 
     h1 {
-      font-size: 49px;
+      font-size: 66px;
       font-weight: 700;
-    }
-
-    section {
-      display: flex;
-      flex-direction: row;
-      gap: 16px;
-    }
-
-    article {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      width: 220px;
-      padding: 25px;
-      border-radius: 15px;
-      border: 1px solid #576377;
-      background-color: #0b121f;
-    }
-
-    article.disabled {
-      background-color: #121315;
-      color: #c7c7c7;
-    }
-
-    h3 {
-      font-size: 24px;
-      font-weight: 400;
       margin: 0;
+    }
+
+    p {
+      font-weight: 600;
+      font-size: 18px;
     }
 
     .status {
@@ -87,24 +57,13 @@
 
     .status > p {
       margin: 0;
+      color: #69d269;
     }
 
     .status > span {
-      width: 10px;
-      height: 10px;
-      border-radius: 100%;
-    }
-
-    .status > span.green {
+      width: 8px;
+      height: 8px;
       background-color: #69d269;
-    }
-
-    .status > span.red {
-      background-color: #ff4a4a;
-    }
-
-    .status > span.gray {
-      background-color: #707070;
     }
   </style>
 </html>
