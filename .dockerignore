@@ -1,0 +1,6 @@
+# Whitelist what we want to include
+*
+!src
+!Cargo.*
+!.cargo
+!templates
