@@ -36,7 +36,7 @@ pub struct AppState {
 
 pub fn configure_router(app_state: AppState) -> Router {
     Router::new()
-        .route("/", get(routes::dashboard::get_dashboard))
+        .route("/", get(routes::homepage::index))
         .route("/v1", get(routes::v1::misc::instance_metadata))
         .route(
             "/.well-known/security.txt",

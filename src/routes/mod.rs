@@ -1,2 +1,2 @@
-pub mod dashboard;
+pub mod homepage;
 pub mod v1;
