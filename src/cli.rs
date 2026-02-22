@@ -10,6 +10,9 @@ use tracing::level_filters::LevelFilter;
 pub enum CliError {
     #[error("Unable to parse delivery area '{0}'")]
     DeliveryAreaParseError(String),
+
+    #[error("No delivery areas to fetch has been configured")]
+    DeliveryAreaNotConfigured,
 }
 
 #[derive(clap::ValueEnum, Clone, Debug)]
@@ -84,19 +87,20 @@ pub fn get_settings() -> Result<Settings, CliError> {
 }
 
 /// Parses a string of delivery areas seperated by comma.
-/// Defaults to all the areas. Returns [CliError::DeliveryAreaParseError] when failure to parse.
+/// A delivery area must be set, otherwise returns [CliError::DeliveryAreaNotConfigured].
+/// Returns [CliError::DeliveryAreaParseError] when failure to parse.
 /// Silently removes all spaces and duplicate entries.
 /// Useful for parsing [Settings::delivery_areas].
 fn parse_delivery_areas(input: Option<String>) -> Result<HashSet<DeliveryArea>, CliError> {
-    const ALL: &str = "NO1,NO2,NO3,NO4,NO5";
+    let base = input
+        .ok_or(CliError::DeliveryAreaNotConfigured)?
+        .replace(" ", "");
 
-    let mut areas_str = input.unwrap_or(ALL.to_string()).replace(" ", "");
-    if areas_str.is_empty() {
-        areas_str = ALL.to_string();
+    if base.is_empty() {
+        return Err(CliError::DeliveryAreaNotConfigured);
     }
 
-    areas_str
-        .split(",")
+    base.split(",")
         .map(|x| -> Result<DeliveryArea, CliError> {
             DeliveryArea::from_str(x).map_err(|_| CliError::DeliveryAreaParseError(x.to_string()))
         })
@@ -107,18 +111,6 @@ fn parse_delivery_areas(input: Option<String>) -> Result<HashSet<DeliveryArea>, 
 mod tests {
     use super::*;
     use googletest::prelude::*;
-
-    fn all_delivery_areas() -> HashSet<DeliveryArea> {
-        let mut set = HashSet::new();
-
-        set.insert(DeliveryArea::NO1);
-        set.insert(DeliveryArea::NO2);
-        set.insert(DeliveryArea::NO3);
-        set.insert(DeliveryArea::NO4);
-        set.insert(DeliveryArea::NO5);
-
-        set
-    }
 
     #[gtest]
     fn test_log_level_trace_to_trace() {
@@ -135,22 +127,33 @@ mod tests {
 
     #[gtest]
     fn test_parse_delivery_areas_none() {
-        expect_that!(parse_delivery_areas(None), ok(eq(&all_delivery_areas())));
+        expect_that!(
+            parse_delivery_areas(None),
+            err(eq(&CliError::DeliveryAreaNotConfigured))
+        );
     }
 
     #[gtest]
     fn test_parse_delivery_areas_none_str() {
         expect_that!(
             parse_delivery_areas(Some("".to_string())),
-            ok(eq(&all_delivery_areas()))
+            err(eq(&CliError::DeliveryAreaNotConfigured))
         );
     }
 
     #[gtest]
     fn test_parse_delivery_areas_all_areas() {
+        let mut all = HashSet::new();
+
+        all.insert(DeliveryArea::NO1);
+        all.insert(DeliveryArea::NO2);
+        all.insert(DeliveryArea::NO3);
+        all.insert(DeliveryArea::NO4);
+        all.insert(DeliveryArea::NO5);
+
         expect_that!(
             parse_delivery_areas(Some("NO1,NO2,NO3,NO4,NO5".to_string())),
-            ok(eq(&all_delivery_areas()))
+            ok(eq(&all))
         );
     }
 
