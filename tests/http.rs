@@ -62,3 +62,41 @@ async fn security_txt_serves() {
     let converted = common::convert_response_str(response).await;
     expect_that!(converted.len(), ge(100));
 }
+
+#[gtest]
+#[tokio::test]
+async fn homepage_serves() {
+    let router = common::testing_setup().call().await;
+
+    let response = router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    expect_that!(response.status(), eq(StatusCode::OK));
+    expect_that!(
+        response.headers().get("Content-Type"),
+        some(eq("text/html; charset=utf-8"))
+    );
+
+    let converted = common::convert_response_str(response).await;
+    expect_that!(converted, char_count(ge(50)));
+    expect_that!(
+        converted,
+        starts_with("<!doctype html>")
+            .ignoring_unicode_case()
+            .ignoring_outer_whitespace()
+    );
+    expect_that!(
+        converted,
+        ends_with("</html>")
+            .ignoring_unicode_case()
+            .ignoring_outer_whitespace()
+    );
+}
