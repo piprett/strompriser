@@ -11,7 +11,6 @@ use strompriser::{
     },
 };
 
-#[bon::builder]
 pub async fn testing_setup(sources: Option<Vec<Arc<PriceSourceContainer>>>) -> Router {
     configure_router(AppState {
         sources: sources.unwrap_or(vec![]),
