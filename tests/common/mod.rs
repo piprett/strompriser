@@ -11,7 +11,7 @@ use strompriser::{
     },
 };
 
-pub async fn testing_setup(sources: Option<Vec<Arc<PriceSourceContainer>>>) -> Router {
+pub fn testing_setup(sources: Option<Vec<Arc<PriceSourceContainer>>>) -> Router {
     configure_router(AppState {
         sources: sources.unwrap_or(vec![]),
         fee_config: Arc::new(FeeConfig::default()),

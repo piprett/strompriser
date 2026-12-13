@@ -8,7 +8,7 @@ use tower::util::ServiceExt;
 #[gtest]
 #[tokio::test]
 async fn instance_metadata() {
-    let router = common::testing_setup(None).await;
+    let router = common::testing_setup(None);
 
     let response = router
         .oneshot(
@@ -40,7 +40,7 @@ async fn instance_metadata() {
 #[gtest]
 #[tokio::test]
 async fn security_txt_serves() {
-    let router = common::testing_setup(None).await;
+    let router = common::testing_setup(None);
 
     let response = router
         .oneshot(
@@ -66,7 +66,7 @@ async fn security_txt_serves() {
 #[gtest]
 #[tokio::test]
 async fn homepage_serves() {
-    let router = common::testing_setup(None).await;
+    let router = common::testing_setup(None);
 
     let response = router
         .oneshot(
