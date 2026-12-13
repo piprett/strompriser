@@ -5,13 +5,11 @@ The goal of Strompriser is to be a robust microservice to fetch and process Norw
 
 The upstream APIs used for prices have historically been unreliable for personal use. To solve this, Strompriser has support for multiple price sources, with automatic fail-over. It supports [Nord Pool](https://www.nordpoolgroup.com/), and the [ENTSO-E Transparency Platform](https://transparency.entsoe.eu/) (requires API key). The collected market data must then be processed to a universal data structure, currency, and timezone. [Norges Bank's API](https://app.norges-bank.no/query/index.html#/no/currency?currency=EUR) is used to convert from Euros to Norwegian Kroner. Strompriser always delivers prices in NOK/kWh.
 
-Strompriser exposes an HTTP API for other applications to receieve the processed data from. The API responses are in JSON and easy to work with. The exposed API is versioned, and no breaking changes will be made to existing versions. No authentication is implemented in Strompriser itself as there are numerous methods of authentication. This is trivial for users to implement using reverse proxies, and authentication would add unnecessary complexity to the software. There is also no graphical user interface implemented due to the scope of the project. Complexity could directly reduce the robustness of the service, undermining the primary goal. These scope constraints are similar to those of microservices. The microservice architecture is also beneficial to security, as the electricity price fetcher is unable to access user data.
-
-Users of Home Assistant or those outside of Norway, might be better of using the [ge-spot](https://github.com/enoch85/ge-spot) project. It has the same relibability features, but also integrates with Home Assistant and is not specific to Norway.
+Users of Home Assistant or those outside of Norway, might be more interested in the [ge-spot](https://github.com/enoch85/ge-spot) project. It has smiliar reliability features, but also integrates with Home Assistant and is not specific to Norway. Users looking for a fully integrated turnkey solution should consider [evcc](https://evcc.io/en/). These projects are not affiliated with Strompriser.
 
 ## Deployment
 
-Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. The software is designed to be ran inside virtual or containerized environments like Docker, which allows re-mapping the port.
+Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. The software is designed to be ran inside virtual or containerized environments like Docker, which allow re-mapping the port.
 
 ### Compiling
 
@@ -29,11 +27,11 @@ cross build --target armv7-unknown-linux-musleabihf --release
 
 ### Price sources
 
-Nordpool the preferred price source, and does not require any configuration. ENTSO-E is available and recommended as a failover, but requires an API key. API keys are given for free to those who apply following [their guide](https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188-How-to-get-security-token).
+Nordpool, the preferred price source, and does not require any configuration. ENTSO-E is available and recommended as a failover, but requires an API key. API keys are given for free to those who apply following [their guide](https://transparencyplatform.zendesk.com/hc/en-us/articles/12845911031188-How-to-get-security-token).
 
-| Configuration Option | Environment variable         | Value type                                                |
-| -------------------- | ---------------------------- | --------------------------------------------------------- |
-| ENTSO-E API key      | `STROMPRISER_ENTSOE_API_KEY` | UUID of API key, sometimes refered to as "security token" |
+| Configuration Option | Environment variable         | Value type                                          |
+| -------------------- | ---------------------------- | --------------------------------------------------- |
+| ENTSO-E API key      | `STROMPRISER_ENTSOE_API_KEY` | API key, sometimes refered to as a "security token" |
 
 ### Taxes and fees
 
@@ -46,19 +44,25 @@ There are several taxes and fees in electricity costs. These are regularily upda
 3. VAT ("mva")
    - Not in `NO4`
 
-| Configuration Option          | Environment variable           | Value type    |
-| ----------------------------- | ------------------------------ | ------------- |
-| Energy tax daytime override   | `STROMPRISER_ENERGY_TAX_DAY`   | Float NOK/kWh |
-| Energy tax nighttime override | `STROMPRISER_ENERGY_TAX_NIGHT` | Float NOK/kWh |
+| Configuration Option          | Environment variable           | Value type     |
+| ----------------------------- | ------------------------------ | -------------- |
+| Energy tax daytime override   | `STROMPRISER_ENERGY_TAX_DAY`   | Float, NOK/kWh |
+| Energy tax nighttime override | `STROMPRISER_ENERGY_TAX_NIGHT` | Float, NOK/kWh |
 
-## Design decisions
+## Development
+
+Use of LLMs to generate code in this project should be avoided, and must be declared in the commit.
+
+### Design decisions
 
 Strompriser attempts to fetch prices using the enabled datasources in order until the entire day is fetched. If all datasources fail, retry later.
 
-Timezone is generally in Europe/Oslo in as much as the program as possible. In locations this is not possible, such as for interacting with upstream APIs, UTC is used instead. Timezone handling is based on the IANA database using the [`chrono_tz`](https://docs.rs/chrono-tz/latest/chrono_tz/) crate. During compilation it is made sure that only Norwegian timezones are compiled in order to reduce binary size and compilation time.
+Strompriser exposes an HTTP API for other applications to retrieve the processed data from. The API responses are in JSON and easy to work with. The exposed API is versioned, and no breaking changes will be made to existing versions. No authentication is implemented in Strompriser itself as there are numerous methods of authentication. This is trivial for users to implement using reverse proxies, and authentication would add unnecessary complexity to the software. There is also no graphical user interface implemented due to the scope of the project. Complexity could directly reduce the robustness of the service, undermining the primary goal. These scope constraints are similar to those of microservices. The microservice architecture is also beneficial to security, as the electricity price fetcher is unable to access, for example, user data.
 
-## Testing
+Timezone is generally stored in Europe/Oslo. In code where this is not possible, such as for interacting with upstream APIs, UTC is used instead. Timezone handling is based on the IANA database using the [`chrono_tz`](https://docs.rs/chrono-tz/latest/chrono_tz/) crate. During compilation it is made sure that only Norwegian timezones are compiled in order to reduce binary size and compilation time.
 
-To ensure a robust and consistent experience with as few bugs as possible, Strompriser is developed with a suite of unit tests and integration tests. [`googletest`](https://docs.rs/googletest/latest/googletest/) is used as assertion library. It is recommended to use [`nextest`](https://nexte.st/) to execute the tests, however `cargo test` can also be used.
+### Testing
+
+To ensure a robust and consistent experience with as few bugs as possible, Strompriser is developed with a suite of unit tests and integration tests. [`googletest`](https://docs.rs/googletest/latest/googletest/) is used as assertion library. It is recommended to use [`nextest`](https://nexte.st/) to execute the tests, however `cargo test` also works.
 
 A combination of unit tests and integrations tests is used. The unit tests test a standalone function or piece of code. These tests are located in the bottom of sourcecode files. The most important tests are the integration tests, these test the software in action, what _actually_ happens. Integration tests are located in the `/test` folder of the project.
