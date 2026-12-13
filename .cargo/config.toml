@@ -1,3 +1,6 @@
+[registry]
+global-min-publish-age = "12 days"
+
 [env]
 # We only need Europe/Oslo for Norwegian energy prices. No need to compile the others.
 CHRONO_TZ_TIMEZONE_FILTER = "Europe/Oslo"
