@@ -44,7 +44,7 @@ pub static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
 fn get_reqwest_client_builder(protections_enabled: bool) -> ClientBuilder {
     let mut client = Client::builder()
         .user_agent(USER_AGENT)
-        .timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(30))
         .redirect(redirect::Policy::custom(
             |attempt| match redirection_policy(attempt.url(), attempt.previous()) {
                 Ok(()) => attempt.follow(),
