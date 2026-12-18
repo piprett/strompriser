@@ -10,7 +10,6 @@ use crate::core::{
     pricing_data::{PriceEntry, PricingData},
     time::{DURATION_15MIN, DURATION_24HOUR, Time},
 };
-use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use tracing::debug;
 
@@ -98,7 +97,7 @@ impl PriceSource for EntsoePriceSource {
             ApiResponseDocument::Data(data) => data,
         };
 
-        let start = Time::from(data.time_interval.start);
+        let start = Time::parse_datetime_iso(&data.time_interval.start)?;
 
         let mut periods = PricingData {
             delivery_area: area_code,
@@ -124,7 +123,7 @@ impl PriceSource for EntsoePriceSource {
                     .expect("Expected price entry to exist when position is >1");
 
                 let skipped_count = point.position - last_position - 1;
-                period.end_time = period.end_time.plus(DURATION_15MIN * skipped_count);
+                period.end_time = period.end_time.plus(DURATION_15MIN * skipped_count as i32);
                 debug!(
                     "Increasing end time of period starting at {:?} due to {skipped_count} skipped entries. New end is {:?}",
                     period.start_time, period.end_time
@@ -136,7 +135,7 @@ impl PriceSource for EntsoePriceSource {
             let price_eur = point.price / 1000f64;
             // point.position is the index in 15 minute intervals, 1-based indexing
             // TODO: 15min is included in the XML somewhere
-            let point_start = start.plus(DURATION_15MIN * (point.position - 1));
+            let point_start = start.plus(DURATION_15MIN * (point.position - 1) as i32);
             let point_end = point_start.plus(DURATION_15MIN);
 
             debug!("Pushing {price_eur}€ for {point_start:?}—{point_end:?}");
@@ -186,8 +185,8 @@ struct ApiFailureReason {
 
 #[derive(Deserialize, Debug)]
 struct ApiTimeInterval {
-    start: DateTime<Utc>,
-    _end: DateTime<Utc>, // TODO: use
+    start: String,
+    // end: String, // TODO: use
 }
 
 #[derive(Deserialize, Debug)]
@@ -218,13 +217,13 @@ mod tests {
     fn test_get_api_url_first_day() {
         let url = EntsoePriceSource::new("fake-api-key").get_api_url(
             DeliveryArea::NO1,
-            Time::date(0001, 01, 01).clock(00, 00, 00),
-            Time::date(0001, 01, 02).clock(00, 00, 00),
+            Time::date(2027, 01, 01).clock(00, 00, 00),
+            Time::date(2027, 01, 02).clock(00, 00, 00),
         );
         expect_that!(
             url,
             eq(
-                "https://web-api.tp.entsoe.eu/api?documentType=A44&out_Domain=10YNO-1--------2&in_Domain=10YNO-1--------2&periodStart=000012312306&periodEnd=000101012306&securityToken=fake-api-key"
+                "https://web-api.tp.entsoe.eu/api?documentType=A44&out_Domain=10YNO-1--------2&in_Domain=10YNO-1--------2&periodStart=202612312300&periodEnd=202701012300&securityToken=fake-api-key"
             )
         );
     }

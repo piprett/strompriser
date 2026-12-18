@@ -1,52 +1,105 @@
-//! Abstraction layer on top of time libraries such as chrono.
+//! Abstraction layer on top of time libraries such as chrono or jiff.
 // This makes it easier to update the underlaying library in the future, whilst replacing minimal code.
-// Also allows for more ergonomic functions.
-// Keeping track of time and dates is central to Strompriser.
+// Also allows for more ergonomic use as it is designed for this project specifically, reducing the use of [Result]s.
 
-use chrono::{DateTime, Datelike, TimeZone, Timelike, Utc, Weekday};
-use chrono_tz::{Europe::Oslo, Tz};
-use std::time::Duration;
+use jiff::{
+    SignedDuration, SpanRelativeTo, Timestamp, Unit, ZonedDateTime,
+    civil::{DateTime, Weekday, datetime},
+};
+use std::ops::{Add, Mul};
+use thiserror::Error;
 
-/// A [std::time::Duration] of 15 minutes. Useful for [Time::plus].
-pub const DURATION_15MIN: Duration = Duration::from_secs(15 * 60);
-/// A [std::time::Duration] of one hour. Useful for [Time::plus].
-pub const DURATION_HOUR: Duration = Duration::from_secs(60 * 60);
-/// A [std::time::Duration] of 24 hours (one day). Useful for [Time::plus].
-pub const DURATION_24HOUR: Duration = Duration::from_secs(24 * 60 * 60);
+#[derive(Error, Debug)]
+pub enum TimeError {
+    #[error("The time string given was not parsable: {0}")]
+    TimeNotParsable(#[from] jiff::Error),
+}
+
+/// Abstraction for a duration, preventing interaction with the underlaying type's API.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Duration(SignedDuration);
+/// A duration of 1 second. Useful for [Time::plus].
+pub const DURATION_1SEC: Duration = Duration(SignedDuration::from_secs(1));
+/// A duration of 15 minutes. Useful for [Time::plus].
+pub const DURATION_15MIN: Duration = Duration(SignedDuration::from_mins(15));
+/// A duration of one hour. Useful for [Time::plus].
+pub const DURATION_HOUR: Duration = Duration(SignedDuration::from_hours(1));
+/// A duration of 24 hours (one day). Useful for [Time::plus].
+pub const DURATION_24HOUR: Duration = Duration(SignedDuration::from_hours(24));
+
+impl Mul<i32> for Duration {
+    type Output = Duration;
+
+    fn mul(self, rhs: i32) -> Self::Output {
+        Duration(self.0 * rhs)
+    }
+}
+
+impl Add<Duration> for Duration {
+    type Output = Duration;
+
+    fn add(self, rhs: Duration) -> Self::Output {
+        Duration(self.0 + rhs.0)
+    }
+}
+
+impl PartialOrd for Duration {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Duration {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.cmp(&other.0)
+    }
+}
+
+impl Duration {
+    pub fn to_std(&self) -> std::time::Duration {
+        self.0.unsigned_abs()
+    }
+}
 
 /// An instant point in time, stored in the Europe/Oslo timezone.
 /// Microseconds or smaller are not accounted for, as those are insignificant for our usecases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Time(DateTime<Tz>);
+pub struct Time(DateTime);
 
 impl Time {
-    /// Creates a new point in time ([Time]) for the current instant, in the timezone Europe/Oslo.
-    /// Based on the configured date and clock of the server.
+    /// Creates a new point in time ([Time]) for the current instant.
+    /// Based on the configured date and time of the server.
     pub fn now() -> Self {
-        Time(Utc::now().with_timezone(&Oslo))
+        Time(
+            ZonedDateTime::now()
+                .round(Unit::Second)
+                .expect("rounding to seconds should never fail")
+                .in_tz("Europe/Oslo") // Edits the time to become Europe/Oslo
+                .expect("norwegian timezone must exist")
+                .datetime(),
+        )
     }
 
     /// Creates a new point in time ([Time]) based on the provided date of format yyyy-mm-dd.
     /// One-indexed, meaning the first day of the year is yyyy-01-01, NOT yyyy-00-00.
-    /// The clock of the day is set to 0. Designed to be used in conjuction with [Time::clock].
-    pub fn date(yyyy: i32, mm: u32, dd: u32) -> Self {
-        Time(Oslo.with_ymd_and_hms(yyyy, mm, dd, 00, 00, 00).unwrap())
+    /// The clock of the day is set to midnight. Designed to be used in conjuction with [Time::clock].
+    pub fn date(yyyy: i16, mm: i8, dd: i8) -> Self {
+        Time(datetime(yyyy, mm, dd, 00, 00, 00, 00))
     }
 
     /// Returns a new [Time] with the hour, minutes, and seconds updated.
     /// Keep in mind microseconds are set to zero as those are insignificant for our usecases.
     /// Can ergonomically be used together with [Time::date].
-    pub fn clock(&self, hh: u32, mm: u32, ss: u32) -> Self {
+    pub fn clock(&self, hh: i8, mm: i8, ss: i8) -> Self {
         Time(
             self.0
-                .with_hour(hh)
-                .unwrap()
-                .with_minute(mm)
-                .unwrap()
-                .with_second(ss)
-                .unwrap()
-                .with_nanosecond(0)
-                .unwrap(),
+                .with()
+                .hour(hh)
+                .minute(mm)
+                .second(ss)
+                .nanosecond(0)
+                .build()
+                .expect("should always be able to build clock"),
         )
     }
 
@@ -56,60 +109,66 @@ impl Time {
         let mut split = input.split("-");
 
         Time::date(
-            split.next().unwrap().parse::<i32>().unwrap(),
-            split.next().unwrap().parse::<u32>().unwrap(),
-            split.next().unwrap().parse::<u32>().unwrap(),
+            split.next().unwrap().parse::<i16>().unwrap(),
+            split.next().unwrap().parse::<i8>().unwrap(),
+            split.next().unwrap().parse::<i8>().unwrap(),
         )
+    }
+
+    pub fn parse_datetime_iso(input: &str) -> Result<Self, TimeError> {
+        let timestamp: Timestamp = input.parse()?;
+        Ok(Time(
+            timestamp
+                .in_tz("Europe/Oslo") // Edits the time to become Europe/Oslo
+                .expect("norwegian timezone must exist")
+                .datetime(),
+        ))
     }
 
     /// Finds the start of the day for Europe/Oslo timezone.
     /// Returns a new [Time] with clock set to 00:00:00'0000.
     pub fn start_of_day(&self) -> Self {
-        Time(
-            self.0
-                .with_nanosecond(0)
-                .unwrap()
-                .with_second(0)
-                .unwrap()
-                .with_minute(0)
-                .unwrap()
-                .with_hour(0)
-                .unwrap(),
-        )
+        Time(self.0.start_of_day())
     }
 
     /// Adds the [Duration] (positive or negative) to the [Time].
     pub fn plus(&self, duration: Duration) -> Self {
-        Time(self.0 + duration)
+        Time(self.0 + duration.0)
     }
 
     /// Formats the [Time]'s date in the format of yyyy-mm-dd (ISO standard for dates).
     pub fn format_date_iso(&self) -> String {
-        self.0.format("%Y-%m-%d").to_string()
+        self.0.strftime("%Y-%m-%d").to_string()
     }
 
     /// Formats the [Time] with the supplied pattern.
     /// Supports %Y (year) %m (month) %d (day) %H (hour) %M (minute) %S (second).
     /// Those format placeholders are padded with zero.
     pub fn format(&self, pattern: &str) -> String {
-        self.0.format(pattern).to_string()
+        self.0.strftime(pattern).to_string()
     }
 
     /// Formats the [Time] with the supplied pattern, **in UTC**.
     /// Supports the same placeholders as [Time::format].
     pub fn format_utc(&self, pattern: &str) -> String {
-        self.0.with_timezone(&Utc).format(pattern).to_string()
+        self.0
+            .in_tz("Europe/Oslo")
+            .expect("should always be able to convert to Europe/Oslo")
+            .in_tz("UTC")
+            .expect("should always be convertable to UTC")
+            .strftime(pattern)
+            .to_string()
     }
 
     /// Gets the hour of the [Time], zero-indexed (0-23).
-    pub fn get_hour(&self) -> u32 {
+    pub fn get_hour(&self) -> i8 {
         self.0.hour()
     }
 
     /// Returns whether or not the [Time] is during the weekend.
     /// Weekend is defined as Saturday and Sunday.
     pub fn is_weekend(&self) -> bool {
-        matches!(self.0.weekday(), Weekday::Sat | Weekday::Sun)
+        matches!(self.0.weekday(), Weekday::Saturday | Weekday::Sunday)
     }
 
     /// Finds the hours between two [Time]s.
@@ -138,23 +197,12 @@ impl Time {
     /// Returns the [Duration] of difference between the two [Time]s.
     /// The [self] can be before or after the [Time], the difference is positive regardless.
     pub fn diff(&self, other: &Time) -> Duration {
-        let min = self.0.min(other.0);
-        let max = self.0.max(other.0);
-        (max - min)
-            .to_std()
-            .expect("duration is positive due to min-max")
-    }
-}
-
-impl From<DateTime<Tz>> for Time {
-    fn from(value: DateTime<Tz>) -> Self {
-        Self(value.with_timezone(&Oslo))
-    }
-}
-
-impl From<DateTime<Utc>> for Time {
-    fn from(value: DateTime<Utc>) -> Self {
-        Self(value.with_timezone(&Oslo))
+        Duration(
+            (self.0 - other.0)
+                .abs()
+                .to_duration(SpanRelativeTo::days_are_24_hours())
+                .expect("duration is positive due to using abs"),
+        )
     }
 }
 
@@ -173,17 +221,9 @@ impl Ord for Time {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Datelike;
     use googletest::prelude::*;
 
     // Time::now
-
-    #[gtest]
-    fn test_now_is_same_in_utc() {
-        let now = Time::now();
-        let utc = now.0.with_timezone(&Utc);
-        expect_that!(now.0, eq(utc));
-    }
 
     #[gtest]
     fn test_now_reasonable_year() {
@@ -252,6 +292,15 @@ mod tests {
         expect_that!(parsed, eq(manual));
     }
 
+    // Time::parse_datetime_iso
+
+    #[gtest]
+    fn test_parse_datetime_iso() {
+        let parsed = Time::parse_datetime_iso("2026-02-19T23:15:00Z").unwrap();
+        let manual = Time::date(2026, 02, 20).clock(00, 15, 00); // Compares with local time
+        expect_that!(parsed, eq(manual));
+    }
+
     // Time::start_of_day
 
     #[gtest]
@@ -280,7 +329,7 @@ mod tests {
     #[gtest]
     fn test_time_plus_duration() {
         let base = Time::date(2024, 06, 03).clock(20, 00, 00);
-        let dur = 6 * DURATION_HOUR;
+        let dur = DURATION_HOUR * 6;
         expect_that!(
             base.plus(dur),
             eq(Time::date(2024, 06, 04).clock(02, 00, 00))
@@ -318,6 +367,18 @@ mod tests {
                 .clock(21, 54, 11)
                 .format("%Y-%m/%d %H %M"),
             eq("2037-11/22 21 54")
+        )
+    }
+
+    // Time::format_utc
+
+    #[gtest]
+    fn test_format_utc() {
+        expect_that!(
+            Time::date(2037, 11, 22)
+                .clock(21, 54, 11)
+                .format_utc("%Y-%m-%d %H-%M"),
+            eq("2037-11-22 20-54")
         )
     }
 
@@ -413,7 +474,7 @@ mod tests {
             Time::date(2026, 02, 18)
                 .clock(16, 12, 55)
                 .diff(&Time::date(2026, 02, 18).clock(20, 12, 57)),
-            eq(4 * DURATION_HOUR + Duration::from_secs(2))
+            eq(DURATION_HOUR * 4 + DURATION_1SEC * 2)
         );
     }
 
@@ -423,7 +484,7 @@ mod tests {
             Time::date(2026, 02, 18)
                 .clock(20, 12, 57)
                 .diff(&Time::date(2026, 02, 18).clock(16, 12, 55)),
-            eq(4 * DURATION_HOUR + Duration::from_secs(2))
+            eq(DURATION_HOUR * 4 + DURATION_1SEC * 2)
         );
     }
 
@@ -433,7 +494,7 @@ mod tests {
             Time::date(2026, 02, 18)
                 .clock(16, 16, 57)
                 .diff(&Time::date(2026, 03, 02).clock(16, 16, 57)),
-            eq(12 * DURATION_24HOUR)
+            eq(DURATION_24HOUR * 12)
         );
     }
 
@@ -443,7 +504,7 @@ mod tests {
             Time::date(2026, 02, 18)
                 .clock(16, 16, 57)
                 .diff(&Time::date(2026, 02, 18).clock(16, 16, 57)),
-            eq(0 * DURATION_HOUR)
+            eq(DURATION_HOUR * 0)
         );
     }
 }

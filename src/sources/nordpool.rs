@@ -6,7 +6,6 @@ use crate::core::price_source::SourceFetchError;
 use crate::core::pricing_data::{PriceEntry, PricingData};
 use crate::core::time::DURATION_24HOUR;
 use crate::core::time::Time;
-use chrono::{DateTime, Utc};
 use reqwest::StatusCode;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -70,8 +69,8 @@ struct NordPoolApiResponse {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct NordPoolApiMultiAreaEntry {
-    pub delivery_start: DateTime<Utc>, // chrono implements serde deserialize
-    pub delivery_end: DateTime<Utc>,
+    pub delivery_start: String,
+    pub delivery_end: String,
     pub entry_per_area: HashMap<String, f64>,
 }
 
@@ -109,8 +108,8 @@ impl PriceSource for NordPoolPriceSource {
                 / 1000f64;
 
             periods.entries.push(PriceEntry {
-                start_time: Time::from(price.delivery_start),
-                end_time: Time::from(price.delivery_end),
+                start_time: Time::parse_datetime_iso(&price.delivery_start)?,
+                end_time: Time::parse_datetime_iso(&price.delivery_end)?,
                 price_nok,
             });
         }

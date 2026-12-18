@@ -27,8 +27,8 @@ Policy: https://github.com/piprett/strompriser/security"
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{DateTime, Utc};
     use googletest::prelude::*;
+    use jiff::{Span, Timestamp, ZonedDateTime};
     use std::collections::HashMap;
 
     #[gtest]
@@ -42,7 +42,11 @@ mod tests {
         }
 
         let expiry_str = entries.get("Expires").unwrap();
-        let expiry = expiry_str.parse::<DateTime<Utc>>().unwrap();
-        expect_that!(expiry, gt(Utc::now()));
+        let expiry = expiry_str
+            .parse::<Timestamp>()
+            .unwrap()
+            .in_tz("UTC")
+            .unwrap();
+        expect_that!(expiry, gt(ZonedDateTime::now() + Span::new().days(14)));
     }
 }

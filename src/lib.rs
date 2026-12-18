@@ -21,7 +21,6 @@ use axum::{Router, routing::get};
 use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, RwLock},
-    time::Duration,
 };
 use tracing::{debug, info};
 
@@ -87,7 +86,7 @@ pub async fn scheduler(state: &AppState) {
             debug!("Wrote price data to shared RwLock");
         }
 
-        let to_recheck = time_until_recheck(Time::now());
+        let to_recheck = time_until_recheck(Time::now()).to_std();
         info!(
             "Scheduling recheck to start in {} seconds.",
             to_recheck.as_secs()
@@ -100,7 +99,7 @@ pub async fn scheduler(state: &AppState) {
 /// This is based on price sources usually publishing data between 12:45—13:05 (Europe/Oslo).
 /// 12:50 is the first attempt to fetch. Maxes out at 3 hours (10800s) incase sources have updated their prices.
 /// Also fetches at 00:05 in order to invalidate expired and thus irrelevant data.
-fn time_until_recheck(now: Time) -> Duration {
+fn time_until_recheck(now: Time) -> core::time::Duration {
     let mut next_publish_time = now.clock(12, 50, 00);
     let next_midnight = now.clock(00, 05, 00).plus(DURATION_24HOUR);
 
@@ -118,6 +117,8 @@ fn time_until_recheck(now: Time) -> Duration {
 
 #[cfg(test)]
 mod tests {
+    use crate::core::time::DURATION_1SEC;
+
     use super::*;
     use googletest::prelude::*;
 
@@ -125,7 +126,7 @@ mod tests {
     fn test_time_until_recheck_publish() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(11, 02, 58)),
-            eq(Duration::from_secs(6422)) //1h 47min
+            eq(DURATION_1SEC * 6422) //1h 47min
         );
     }
 
@@ -133,7 +134,7 @@ mod tests {
     fn test_time_until_recheck_midnight() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(23, 49, 28)),
-            eq(Duration::from_secs(932)) //~15.5min
+            eq(DURATION_1SEC * 932) //~15.5min
         );
     }
 
@@ -141,7 +142,7 @@ mod tests {
     fn test_time_until_recheck_max_pre() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(01, 02, 58)),
-            eq(Duration::from_secs(10800)) //3h
+            eq(DURATION_1SEC * 10800) //3h
         );
     }
 
@@ -149,7 +150,7 @@ mod tests {
     fn test_time_until_recheck_max_post() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(13, 59, 01)),
-            eq(Duration::from_secs(10800)) //3h
+            eq(DURATION_1SEC * 10800) //3h
         );
     }
 }

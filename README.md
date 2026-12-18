@@ -59,8 +59,6 @@ Strompriser attempts to fetch prices using the enabled datasources in order unti
 
 Strompriser exposes an HTTP API for other applications to retrieve the processed data from. The API responses are in JSON and easy to work with. The exposed API is versioned, and no breaking changes will be made to existing versions. No authentication is implemented in Strompriser itself as there are numerous methods of authentication. This is trivial for users to implement using reverse proxies, and authentication would add unnecessary complexity to the software. There is also no graphical user interface implemented due to the scope of the project. Complexity could directly reduce the robustness of the service, undermining the primary goal. These scope constraints are similar to those of microservices. The microservice architecture is also beneficial to security, as the electricity price fetcher is unable to access, for example, user data.
 
-Timezone is generally stored in Europe/Oslo. In code where this is not possible, such as for interacting with upstream APIs, UTC is used instead. Timezone handling is based on the IANA database using the [`chrono_tz`](https://docs.rs/chrono-tz/latest/chrono_tz/) crate. During compilation it is made sure that only Norwegian timezones are compiled in order to reduce binary size and compilation time.
-
 ### Testing
 
 To ensure a robust and consistent experience with as few bugs as possible, Strompriser is developed with a suite of unit tests and integration tests. [`googletest`](https://docs.rs/googletest/latest/googletest/) is used as assertion library. It is recommended to use [`nextest`](https://nexte.st/) to execute the tests, however `cargo test` also works.

@@ -1,5 +1,9 @@
 use crate::{
-    core::{delivery_area::DeliveryArea, price_source::SourceFetchError, time::Time},
+    core::{
+        delivery_area::DeliveryArea,
+        price_source::SourceFetchError,
+        time::{DURATION_24HOUR, Time},
+    },
     utils,
 };
 use std::collections::HashMap;
@@ -63,9 +67,11 @@ impl PricingData {
             let between = period.start_time.hours_between(&period.end_time);
 
             for hour in between {
-                // TODO: this looks sketchy
-                let day = (hour.diff(&self.target_start).as_secs_f32() / 60.0 / 60.0 / 24.0).floor()
-                    as u32;
+                let day = if hour.diff(&self.target_start) >= DURATION_24HOUR {
+                    1
+                } else {
+                    0
+                };
                 let index = hour.get_hour() + 24 * day;
 
                 debug!(
@@ -75,7 +81,7 @@ impl PricingData {
                 );
 
                 prices_by_hour
-                    .entry(index)
+                    .entry(index as u32)
                     .or_default()
                     .push(period.price_nok);
             }

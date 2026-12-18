@@ -3,7 +3,7 @@ use crate::core::{
     delivery_area::DeliveryArea,
     fees::FeeConfig,
     pricing_data::PricingData,
-    time::{DURATION_24HOUR, Time},
+    time::{DURATION_24HOUR, Time, TimeError},
 };
 use std::sync::Arc;
 use thiserror::Error;
@@ -12,7 +12,7 @@ use tracing::{info, warn};
 /// Errors that may be produced by price sources when fetching prices.
 #[derive(Error, Debug)]
 pub enum SourceFetchError {
-    #[error("Generic HTTP request failure")]
+    #[error("Generic HTTP request failure: {0}")]
     GenericRequestFailure(#[from] reqwest::Error),
 
     #[error("Unable to deserialize JSON data from API: {0}")]
@@ -35,6 +35,9 @@ pub enum SourceFetchError {
 
     #[error("Unable to fetch required exchange rate")]
     MissingExchangeRate,
+
+    #[error("Unable to parse the serialized time")]
+    UnparsableDatetime(#[from] TimeError),
 }
 
 #[async_trait::async_trait]
