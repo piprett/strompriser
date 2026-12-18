@@ -66,3 +66,9 @@ Timezone is generally stored in Europe/Oslo. In code where this is not possible,
 To ensure a robust and consistent experience with as few bugs as possible, Strompriser is developed with a suite of unit tests and integration tests. [`googletest`](https://docs.rs/googletest/latest/googletest/) is used as assertion library. It is recommended to use [`nextest`](https://nexte.st/) to execute the tests, however `cargo test` also works.
 
 A combination of unit tests and integrations tests is used. The unit tests test a standalone function or piece of code. These tests are located in the bottom of sourcecode files. The most important tests are the integration tests, these test the software in action, what _actually_ happens. Integration tests are located in the `/test` folder of the project.
+
+### Security
+
+The application is designed with security in mind. See the [security policy](https://github.com/piprett/strompriser) for information on reporting security vulnerabilities.
+
+Supply-chain attacks is considered one of the biggest attack vectors of this software. The code dependencies is reduced to what is needed, and the crates used are popular. A minimum publish date has been configured for crates, in hope that other projects will discover attacks before Strompriser. Only the project maintainer has permission to publish new versions of the software. The GitHub actions do not have write permissions to the repository. Even with this in mind, it is recommended that consumers run the software in a container or micro-VM.
