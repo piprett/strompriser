@@ -41,6 +41,12 @@ impl From<LoggingLevel> for LevelFilter {
 #[derive(Parser)]
 #[command(version, about, author)]
 pub struct Cli {
+    /// Required option to specify which delivery areas to fetch.
+    /// Seperate by comma.
+    /// Example: NO2,NO3
+    #[arg(long, env = "STROMPRISER_DELIVERY_AREAS")]
+    pub delivery_areas: Option<String>,
+
     /// Optional logging level to use. Default is info.
     #[arg(short, long, env = "STROMPRISER_LOGGING_LEVEL")]
     pub logging: Option<LoggingLevel>,
@@ -52,12 +58,6 @@ pub struct Cli {
     /// Optional overwrite for energy tax during night in NOK/kWh.
     #[arg(long, env = "STROMPRISER_ENERGY_TAX_NIGHT")]
     pub energy_tax_night: Option<f64>,
-
-    /// Optional overwrite of which delivery areas to fetch.
-    /// Seperate by comma. Defaults to all areas.
-    /// Example: NO2,NO3
-    #[arg(long, env = "STROMPRISER_DELIVERY_AREAS")]
-    pub delivery_areas: Option<String>,
 
     /// Optional API key to use with the ENTSO-E Transparency API price source.
     /// The source will be disabled unless an API key is configured.

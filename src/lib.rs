@@ -57,7 +57,9 @@ pub async fn serve(router: Router) {
     debug!("Bound HTTP listener to 0.0.0.0:3000");
     // axum::serve will never return, and thus will never be Result::Err. As such, we can safely unwrap.
     // See rustdoc of the function for more information.
-    axum::serve(listener, router).await.unwrap();
+    axum::serve(listener, router)
+        .await
+        .expect("http server should never return");
 }
 
 /// An infinite loop that schedules fetching and distribution of price data.
@@ -94,10 +96,10 @@ pub async fn scheduler(state: &AppState) {
     }
 }
 
-/// Returns the ca. duration until the next recheck shall be performed.
+/// Returns the approximate duration until the next recheck shall be performed.
 /// This is based on price sources usually publishing data between 12:45—13:05 (Europe/Oslo).
 /// 12:50 is the first attempt to fetch. Maxes out at 3 hours (10800s) incase sources have updated their prices.
-/// Also fetches at 00:05 in order to invalidate expired and thus irrelevant data data.
+/// Also fetches at 00:05 in order to invalidate expired and thus irrelevant data.
 fn time_until_recheck(now: Time) -> Duration {
     let mut next_publish_time = now.clock(12, 50, 00);
     let next_midnight = now.clock(00, 05, 00).plus(DURATION_24HOUR);
