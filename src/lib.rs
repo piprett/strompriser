@@ -22,6 +22,7 @@ use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, RwLock},
 };
+use tower_http::trace::TraceLayer;
 use tracing::{debug, info};
 
 #[derive(Clone)]
@@ -45,6 +46,7 @@ pub fn configure_router(app_state: AppState) -> Router {
             "/v1/prices/{area}",
             get(routes::v1::prices::get_prices_for_area),
         )
+        .layer(TraceLayer::new_for_http())
         .with_state(app_state)
 }
 
