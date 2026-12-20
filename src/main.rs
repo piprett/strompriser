@@ -43,14 +43,12 @@ async fn main() {
     for price_source in &price_sources {
         println!("  → {}", price_source.name);
     }
-    println!("");
-    println!("Fees and taxes:");
+    println!("\nFees and taxes:");
     println!("  → Energy tax day:\t{}\tNOK/kWh", settings.energy_tax_day);
     println!(
-        "  → Energy tax night:\t{}\tNOK/kWh",
+        "  → Energy tax night:\t{}\tNOK/kWh\n",
         settings.energy_tax_night
     );
-    println!("");
 
     let state = AppState {
         sources: price_sources,
