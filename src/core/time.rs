@@ -11,7 +11,7 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum TimeError {
-    #[error("The time string given was not parsable: {0}")]
+    #[error("time string was not parsable: {0}")]
     TimeNotParsable(#[from] jiff::Error),
 }
 

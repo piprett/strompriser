@@ -53,7 +53,7 @@ pub async fn serve(router: Router) {
         .await
         .expect("Unable to bind to :3000. Is the port already in use by a different process?");
 
-    debug!("Bound HTTP listener to 0.0.0.0:3000");
+    debug!("bound HTTP listener to 0.0.0.0:3000");
     // axum::serve will never return, and thus will never be Result::Err. As such, we can safely unwrap.
     // See rustdoc of the function for more information.
     axum::serve(listener, router)
@@ -65,7 +65,7 @@ pub async fn serve(router: Router) {
 /// Will never return.
 pub async fn scheduler(state: &AppState) {
     loop {
-        info!("Starting recheck");
+        info!("starting price recheck");
 
         for area in &state.delivery_areas {
             // TODO: unwind panics
@@ -76,19 +76,18 @@ pub async fn scheduler(state: &AppState) {
                 &state.exchange_rates,
             )
             .await;
-            info!("Fetched prices for area {area}");
+            info!("fetched prices for area {area}");
 
             {
                 let mut writer = state.price_data.write().unwrap();
                 writer.insert(*area, pricing_data);
                 // Drops lock as soon as possible.
             }
-            debug!("Wrote price data to shared RwLock");
         }
 
         let to_recheck = time_until_recheck(Time::now()).to_std();
         info!(
-            "Scheduling recheck to start in {} seconds.",
+            "scheduling recheck to start in {} seconds",
             to_recheck.as_secs()
         );
         tokio::time::sleep(to_recheck).await;

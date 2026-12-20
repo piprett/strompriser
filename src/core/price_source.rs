@@ -12,31 +12,31 @@ use tracing::{info, warn};
 /// Errors that may be produced by price sources when fetching prices.
 #[derive(Error, Debug)]
 pub enum SourceFetchError {
-    #[error("Generic HTTP request failure: {0}")]
+    #[error("generic HTTP request failure: {0}")]
     GenericRequestFailure(#[from] reqwest::Error),
 
-    #[error("Unable to deserialize JSON data from API: {0}")]
+    #[error("enable to deserialize JSON data from API: {0}")]
     JsonDeserializationError(#[from] serde_json::Error),
 
-    #[error("Unable to deserialize XML data from API: {0}")]
+    #[error("unable to deserialize XML data from API: {0}")]
     XmlDeserializationError(#[from] quick_xml::DeError),
 
-    #[error("Missing data for specified area code ({0})")]
+    #[error("missing data for specified area code ({0})")]
     MissingForArea(DeliveryArea),
 
-    #[error("No data for requested time")]
+    #[error("no data for requested time")]
     MissingForDate,
 
-    #[error("Upstream unexpected server error")]
+    #[error("upstream unexpected server error")]
     ServerError,
 
-    #[error("Not permitted by upstream API to make request")]
+    #[error("not permitted by upstream API to make request")]
     Unauthorized,
 
-    #[error("Unable to fetch required exchange rate")]
+    #[error("unable to fetch required exchange rate")]
     MissingExchangeRate,
 
-    #[error("Unable to parse the serialized time")]
+    #[error("unable to parse the serialized time")]
     UnparsableDatetime(#[from] TimeError),
 }
 
@@ -82,7 +82,7 @@ pub async fn fetch_prices(
     for day in [today_date, tomorrow_date].iter() {
         // Loops every source, but breaks as soon as one succeeds
         for price_source in sources {
-            info!("Fetching prices using {}", price_source.name);
+            info!("fetching prices using {}", price_source.name);
 
             let day = match price_source
                 .source
@@ -91,9 +91,7 @@ pub async fn fetch_prices(
             {
                 Ok(today) => today,
                 Err(err) => {
-                    warn!(
-                        "Price source failed with error: {err}. Re-trying with next price source"
-                    );
+                    warn!("retrying with next price source due to failure: {err}");
                     continue;
                 }
             };
@@ -101,7 +99,7 @@ pub async fn fetch_prices(
             let missing = day.missing_timeslots();
             if !missing.is_empty() {
                 warn!(
-                    "Missing price period in 24 hour period. Missing periods: {missing:?}. Re-trying with next price source"
+                    "retrying with next price source due to missing price period in 24 hours: {missing:?}"
                 );
                 continue;
             }

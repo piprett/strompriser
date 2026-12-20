@@ -8,10 +8,10 @@ use tracing::level_filters::LevelFilter;
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum CliError {
-    #[error("Unable to parse delivery area '{0}'")]
+    #[error("unable to parse delivery area: {0}")]
     DeliveryAreaParseError(String),
 
-    #[error("No delivery areas to fetch has been configured")]
+    #[error("no delivery areas to fetch has been configured")]
     DeliveryAreaNotConfigured,
 }
 

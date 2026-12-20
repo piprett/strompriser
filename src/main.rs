@@ -5,7 +5,10 @@ use std::{
 };
 use strompriser::{
     AppState, cli, configure_router,
-    core::{currency::CurrencyExchange, fees::FeeConfig, price_source::PriceSourceContainer},
+    core::{
+        currency::CurrencyExchange, fees::FeeConfig, http_client::USER_AGENT,
+        price_source::PriceSourceContainer,
+    },
     sources::{entsoe::EntsoePriceSource, nordpool::NordPoolPriceSource},
 };
 use tracing::info;
@@ -23,9 +26,7 @@ async fn main() {
         .with_max_level(settings.logging)
         .init();
 
-    info!("Strompriser");
-    info!("-----------");
-    info!("");
+    println!("\n{USER_AGENT}\n");
 
     let mut price_sources: Vec<Arc<PriceSourceContainer>> = vec![Arc::new(
         PriceSourceContainer::new("Nord Pool", Box::new(NordPoolPriceSource::default())),
@@ -38,20 +39,18 @@ async fn main() {
         )));
     }
 
-    info!("Price sources ({}):", price_sources.len());
+    println!("Price sources ({}):", price_sources.len());
     for price_source in &price_sources {
-        info!("  → {}", price_source.name);
+        println!("  → {}", price_source.name);
     }
-    info!("");
-    info!("Fees and taxes:");
-    info!("  → Energy tax day:\t{}\tNOK/kWh", settings.energy_tax_day);
-    info!(
+    println!("");
+    println!("Fees and taxes:");
+    println!("  → Energy tax day:\t{}\tNOK/kWh", settings.energy_tax_day);
+    println!(
         "  → Energy tax night:\t{}\tNOK/kWh",
         settings.energy_tax_night
     );
-    info!("");
-    info!("-----------");
-    info!("");
+    println!("");
 
     let state = AppState {
         sources: price_sources,
@@ -68,7 +67,7 @@ async fn main() {
 
     tokio::spawn(async {
         let router = configure_router(http_state);
-        info!("Starting to serve HTTP");
+        info!("starting HTTP server");
         strompriser::serve(router).await;
     });
 

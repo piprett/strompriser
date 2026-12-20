@@ -75,7 +75,7 @@ impl PricingData {
                 let index = hour.get_hour() + 24 * day;
 
                 debug!(
-                    "Pushing price {} for source hour {}, index {index}",
+                    "pushing price {} for source hour {} (index {index})",
                     period.price_nok,
                     hour.get_hour()
                 );
@@ -92,14 +92,14 @@ impl PricingData {
         for index in 0..prices_by_hour.len() {
             let grouped = prices_by_hour
                 .get(&(index as u32))
-                .expect("Unable to get grouped price for hour");
+                .expect("prices by hour should have an element from 0 to the size of the vector");
 
             if grouped.is_empty() {
                 return Err(SourceFetchError::MissingForArea(self.delivery_area));
             }
 
             let average = utils::round_to_decimals(utils::average_f64_vec(grouped.clone()), 2);
-            debug!("Average price for hour {} is {}NOK.", index, average,);
+            debug!("average price for hour {} is {}kr", index, average,);
             hours.push(average);
         }
 

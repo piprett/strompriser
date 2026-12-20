@@ -60,7 +60,7 @@ impl PriceSource for EntsoePriceSource {
         exchange_rates: &CurrencyExchange,
     ) -> Result<PricingData, SourceFetchError> {
         let url = self.get_api_url(area_code, start_day, start_day.plus(DURATION_24HOUR));
-        // debug!("ENTSO-E url is {url}"); // TODO: Add logging without leaking API-key
+        // debug!("ENTSO-E url is {url}"); // TODO: Add logging without leaking API-key (#9)
 
         // Off-spec authentication method, header `SECURITY_TOKEN`.
         // https://transparencyplatform.zendesk.com/hc/en-us/articles/15854497223188-Post-Method.
@@ -120,12 +120,12 @@ impl PriceSource for EntsoePriceSource {
                 let period = periods
                     .entries
                     .last_mut()
-                    .expect("Expected price entry to exist when position is >1");
+                    .expect("price entry should exist when position is >1");
 
                 let skipped_count = point.position - last_position - 1;
                 period.end_time = period.end_time.plus(DURATION_15MIN * skipped_count as i32);
                 debug!(
-                    "Increasing end time of period starting at {:?} due to {skipped_count} skipped entries. New end is {:?}",
+                    "increasing end time of period starting at {:?} due to {skipped_count} skipped entries. New end is {:?}",
                     period.start_time, period.end_time
                 );
             }
@@ -138,7 +138,7 @@ impl PriceSource for EntsoePriceSource {
             let point_start = start.plus(DURATION_15MIN * (point.position - 1) as i32);
             let point_end = point_start.plus(DURATION_15MIN);
 
-            debug!("Pushing {price_eur}€ for {point_start:?}—{point_end:?}");
+            debug!("pushing {price_eur}€ for {point_start:?}—{point_end:?}");
             periods.entries.push(PriceEntry {
                 start_time: point_start,
                 end_time: point_end,

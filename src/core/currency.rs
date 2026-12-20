@@ -48,7 +48,7 @@ impl CurrencyExchange {
         fetch_exchange_rate(from)
             .await
             .inspect_err(|e| {
-                warn!("Error occoured while fetching exchange rate for currency {from}: {e}");
+                warn!("failure to fetch currency exchange rate {from}: {e}");
             })
             .ok()
             .inspect(|x| {
@@ -64,7 +64,7 @@ pub enum ExchangeRateError {
     RequestFailure(#[from] reqwest::Error),
     #[error("HTTP fetch response JSON parsing error: {0}")]
     ParsingFailure(#[from] serde_json::Error),
-    #[error("Upstream API missing exchange rate data for the requested currency, {0}, into NOK")]
+    #[error("upstream API missing exchange rate for requested currency into NOK: {0}")]
     MissingData(ForeignCurrency),
 }
 
@@ -73,7 +73,7 @@ pub enum ExchangeRateError {
 // Documentation: https://wiki.sdmxcloud.org/SDMX-JSON_Data
 // Example: https://data.norges-bank.no/api/data/EXR/B.EUR.NOK.SP?format=sdmx-json&lastNObservations=1&locale=en
 async fn fetch_exchange_rate(currency: ForeignCurrency) -> Result<f32, ExchangeRateError> {
-    info!("Fetching new exchange rate data from Norges Bank");
+    info!("fetching new exchange rate data from Norges Bank");
 
     let req = HTTP_CLIENT
         .get(get_api_url(currency))

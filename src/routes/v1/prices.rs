@@ -4,7 +4,7 @@ use axum::{
     extract::{Path, State},
 };
 use serde::Serialize;
-use tracing::{debug, warn};
+use tracing::warn;
 
 #[derive(Debug, Serialize)]
 pub struct PriceOutput {
@@ -27,8 +27,6 @@ pub async fn get_prices_for_area(
     Path(area): Path<DeliveryArea>,
     State(state): State<AppState>,
 ) -> Result<Json<PriceOutput>, ApiError> {
-    debug!("Received HTTP request for price data in area {area}");
-
     if !state.delivery_areas.contains(&area) {
         return Err(ApiError::AreaNotConfigured);
     }
@@ -47,7 +45,7 @@ pub async fn get_prices_for_area(
 
     if by_hour.len() != 48 {
         warn!(
-            "Unexpected: prices grouped by hour has incorrect length (expected 48, got {})",
+            "prices grouped by hour has incorrect length (expected 48, got {})",
             by_hour.len()
         );
     }

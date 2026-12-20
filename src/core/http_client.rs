@@ -8,7 +8,7 @@ use std::{
     time::Duration,
 };
 use thiserror::Error;
-use tracing::warn;
+use tracing::{error, warn};
 
 /// Array of all domains permitted to be destination with the default HTTP client.
 /// This helps prevent SSRF attacks in a security in depth approach.
@@ -21,7 +21,7 @@ const PERMITTED_DOMAINS: [&str; 3] = [
 
 /// User-Agent of requests made by Strompriser. We act in good faith,
 /// and as such make us identifiable to the upstream APIs.
-const USER_AGENT: &str = concat!("Strompriser/", env!("CARGO_PKG_VERSION"));
+pub const USER_AGENT: &str = concat!("Strompriser/", env!("CARGO_PKG_VERSION"));
 
 /// Allows disabling protections, such as in tests.
 /// When not set, it will default to protections being on.
@@ -33,12 +33,14 @@ pub static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
     let protections_enabled = !DISABLE_HTTP_PROTECTIONS.get_or_init(|| false);
 
     if !protections_enabled {
-        warn!("HTTP protections has been disabled. This should only be used during development!");
+        error!(
+            "HTTP SSRF protections has been disabled which should only be done in integration tests"
+        );
     }
 
     get_reqwest_client_builder(protections_enabled)
         .build()
-        .expect("Unable to build HTTP client")
+        .expect("unable to build HTTP client")
 });
 
 fn get_reqwest_client_builder(protections_enabled: bool) -> ClientBuilder {
@@ -68,29 +70,29 @@ fn redirection_policy(target: &Url, previous: &[Url]) -> Result<(), String> {
     let start = previous.last().expect("Redirect from nowhere");
 
     if previous.len() >= 3 {
-        warn!(
-            "Blocked HTTP request with redirect from {start} to {target} due to redirect count (>=3). This could suggest an upstream API change."
+        error!(
+            "blocked HTTP request with redirect from {start} to {target} due to redirect count (>=3)"
         );
-        return Err("Too many redirects".to_string());
+        return Err("too many redirects".to_string());
     }
 
     if !PERMITTED_DOMAINS.contains(&target.host_str().unwrap_or("")) {
-        warn!(
-            "Blocked HTTP request with redirect from {start} to {target} due to domain whitelist. This could suggest an SSRF attack or an upstream API change."
+        error!(
+            "blocked HTTP request with redirect from {start} to {target} due to domain whitelist suggesting SSRF attack or an upstream API change"
         );
-        return Err("Attempted redirect to non-permitted domain".to_string());
+        return Err("attempted redirect to non-permitted domain".to_string());
     }
 
-    warn!("HTTP redirect from {start} to {target}. This could suggest an upstream API change.");
+    warn!("allowed HTTP redirect from {start} to {target} suggesting an upstream API change");
 
     Ok(())
 }
 
 #[derive(Debug, Error)]
 enum DnsResolverError {
-    #[error("Not permitted to access domain {0}")]
+    #[error("not permitted to access domain: {0}")]
     NotPermitted(String),
-    #[error("Unable to lookup DNS entry: {0}")]
+    #[error("unable to lookup DNS entry: {0}")]
     Failure(String),
 }
 
@@ -113,7 +115,7 @@ impl WhitelistDnsResolver {
         let result = tokio::net::lookup_host([domain, PORT_SEGMENT].concat())
             .await
             .map_err(|e| {
-                warn!("Error while resolving DNS domain {domain}. Caused by {e}");
+                warn!("failure to resolve domain {domain}: {e}");
                 DnsResolverError::Failure(domain.to_string())
             })?
             .next();
