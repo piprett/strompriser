@@ -29,6 +29,12 @@ pub async fn get_prices_for_area(
 ) -> Result<Json<PriceOutput>, ApiError> {
     debug!("Received HTTP request for price data in area {area}");
 
+    if !state.delivery_areas.contains(&area) {
+        return Err(ApiError::AreaNotConfigured);
+    }
+
+    // TODO: Check expiry? Return custom error if expired
+
     let price_data = state
         .price_data
         .read()

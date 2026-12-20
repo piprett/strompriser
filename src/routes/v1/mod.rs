@@ -9,6 +9,9 @@ pub mod prices;
 pub enum ApiError {
     #[error("no pricing data available")]
     NoPriceData,
+
+    #[error("the requested delivery area is not enabled")]
+    AreaNotConfigured,
 }
 
 #[derive(Serialize)]
@@ -23,6 +26,7 @@ impl ApiError {
     fn kind(&self) -> String {
         match self {
             ApiError::NoPriceData => "NoPriceData",
+            ApiError::AreaNotConfigured => "AreaNotConfigured",
         }
         .to_string()
     }
@@ -31,8 +35,8 @@ impl ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> axum::response::Response {
         let status_code = match self {
-            // TODO: Return NOT_FOUND for non-configured, NO_CONTENT for without/expired data
             ApiError::NoPriceData => StatusCode::NO_CONTENT,
+            ApiError::AreaNotConfigured => StatusCode::NOT_FOUND,
         };
 
         let response = ApiErrorResponse {

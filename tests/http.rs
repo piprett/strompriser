@@ -100,3 +100,41 @@ async fn homepage_serves() {
             .ignoring_outer_whitespace()
     );
 }
+
+#[gtest]
+#[tokio::test]
+async fn price_data_unconfigured_vs_no_data() {
+    let router = common::testing_setup(None);
+    let response_enabled = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/v1/prices/NO3")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    expect_that!(response_enabled.status(), eq(StatusCode::NO_CONTENT));
+    expect_that!(
+        response_enabled.headers().get("Content-Type"),
+        some(eq("application/json"))
+    );
+
+    let response_disabled = router
+        .oneshot(
+            Request::builder()
+                .method(Method::GET)
+                .uri("/v1/prices/NO1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    expect_that!(response_disabled.status(), eq(StatusCode::NOT_FOUND));
+    expect_that!(
+        response_disabled.headers().get("Content-Type"),
+        some(eq("application/json"))
+    );
+}
