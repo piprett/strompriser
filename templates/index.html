@@ -57,13 +57,53 @@
 
     .status > p {
       margin: 0;
-      color: #69d269;
+      color: #6bde35;
     }
 
     .status > span {
       width: 8px;
       height: 8px;
-      background-color: #69d269;
+      background-color: #6bde35;
     }
   </style>
+  <script defer>
+    const spanRef = document.querySelector('span');
+    const textRef = document.querySelector('.status > p');
+
+    function setStatus(text, color) {
+      spanRef.style.backgroundColor = color;
+      textRef.style.color = color;
+      textRef.innerText = text;
+    }
+
+    let lost = false;
+    setInterval(() => {
+      let resolved = false;
+      setTimeout(() => {
+        if (!resolved && !lost) setStatus('Slow', '#356bde');
+      }, 500);
+      fetch('/v1', { signal: AbortSignal.timeout(5000) })
+        .catch((e) => {
+          console.error(e);
+          lost = true;
+          setStatus('Connection Lost', '#e33139');
+        })
+        .then((v) => {
+          if (v.status === 200) {
+            setStatus('Operational', '#6bde35');
+            lost = false;
+          } else {
+            setStatus('Error', '#e33139');
+            lost = false;
+          }
+        })
+        .finally(() => {
+          resolved = true;
+        });
+    }, 5000);
+  </script>
+  <noscript>
+    <!-- No javascript? Native refresh -->
+    <meta http-equiv="refresh" content="5" />
+  </noscript>
 </html>
