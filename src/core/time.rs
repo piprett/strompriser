@@ -19,7 +19,7 @@ pub enum TimeError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Duration(SignedDuration);
 /// A duration of 1 second. Useful for [Time::plus].
-pub const DURATION_1SEC: Duration = Duration(SignedDuration::from_secs(1));
+pub const DURATION_SEC: Duration = Duration(SignedDuration::from_secs(1));
 /// A duration of 15 minutes. Useful for [Time::plus].
 pub const DURATION_15MIN: Duration = Duration(SignedDuration::from_mins(15));
 /// A duration of one hour. Useful for [Time::plus].
@@ -474,7 +474,7 @@ mod tests {
             Time::date(2026, 02, 18)
                 .clock(16, 12, 55)
                 .diff(&Time::date(2026, 02, 18).clock(20, 12, 57)),
-            eq(DURATION_HOUR * 4 + DURATION_1SEC * 2)
+            eq(DURATION_HOUR * 4 + DURATION_SEC * 2)
         );
     }
 
@@ -484,7 +484,7 @@ mod tests {
             Time::date(2026, 02, 18)
                 .clock(20, 12, 57)
                 .diff(&Time::date(2026, 02, 18).clock(16, 12, 55)),
-            eq(DURATION_HOUR * 4 + DURATION_1SEC * 2)
+            eq(DURATION_HOUR * 4 + DURATION_SEC * 2)
         );
     }
 
