@@ -9,15 +9,7 @@ Users of Home Assistant or those outside of Norway, might be more interested in 
 
 ## Deployment
 
-Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. The software is designed to be ran inside virtual or containerized environments like Docker, which allow re-mapping the port.
-
-### Compiling
-
-Cross-compiling to Raspberry Pi 3:
-
-```bash
-cross build --target armv7-unknown-linux-musleabihf --release
-```
+Strompriser will attempt to bind to port 3000. If that is not possible, it will exit with an error. The software is designed to be ran inside virtual or containerized environments like Docker, which allow re-mapping the port. When not using Docker, it is easy to build Strompriser to an executable binary: `cargo build --release`.
 
 ### General configuration
 
@@ -51,7 +43,7 @@ There are several taxes and fees in electricity costs. These are regularily upda
 
 ## Development
 
-Use of LLMs to generate code in this project should be avoided, and must be declared in the commit.
+Use of LLMs to generate code in this project should be avoided, and must be declared in the commit. For more information on contributions, see [CONTRIBUTING.md](https://github.com/piprett/strompriser/blob/main/CONTRIBUTING.md).
 
 ### Design decisions
 
@@ -61,7 +53,7 @@ Strompriser exposes an HTTP API for other applications to retrieve the processed
 
 ### Testing
 
-To ensure a robust and consistent experience with as few bugs as possible, Strompriser is developed with a suite of unit tests and integration tests. [`googletest`](https://docs.rs/googletest/latest/googletest/) is used as assertion library. It is recommended to use [`nextest`](https://nexte.st/) to execute the tests, however `cargo test` also works.
+To ensure a robust and consistent experience with as few bugs as possible, Strompriser is developed with a suite of unit tests and integration tests. [`googletest`](https://docs.rs/googletest/latest/googletest/) is used as assertion library. It is recommended to use [`nextest`](https://nexte.st/) to execute the tests (`cargo nextest r`), however `cargo test` also works.
 
 A combination of unit tests and integrations tests is used. The unit tests test a standalone function or piece of code. These tests are located in the bottom of sourcecode files. The most important tests are the integration tests, these test the software in action, what _actually_ happens. Integration tests are located in the `/test` folder of the project.
 

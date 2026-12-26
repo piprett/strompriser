@@ -7,7 +7,7 @@ Strompriser is primarily designed to fit the maintainer's requirements. Issues a
 Before committing, please make sure to:
 
 1. Update relevant tests
-2. Run tests (`nextest r`)
+2. Run tests (`cargo nextest r`)
 3. Run clippy (`cargo clippy`)
 
 Commit messages should try to follow [Conventional Commits](https://gist.github.com/qoomon/5dfcdf8eec66a051ecd85625518cfd13/b9888b4761076c5db987e06d4a532634b7052b75).
