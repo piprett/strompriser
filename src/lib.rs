@@ -15,7 +15,7 @@ use crate::core::{
     fees::FeeConfig,
     price_source::{PriceSourceContainer, fetch_prices},
     pricing_data::PricingData,
-    time::{DURATION_24HOUR, DURATION_HOUR, Time},
+    time::{DURATION_24HOUR, DURATION_HOUR, DURATION_SEC, Time},
 };
 use axum::{Router, routing::get};
 use std::{
@@ -23,7 +23,7 @@ use std::{
     sync::{Arc, RwLock},
 };
 use tower_http::trace::TraceLayer;
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -66,11 +66,13 @@ pub async fn serve(router: Router) {
 /// An infinite loop that schedules fetching and distribution of price data.
 /// Will never return.
 pub async fn scheduler(state: &AppState) {
+    let mut retries = 0u16;
+
     loop {
         info!("starting price recheck");
 
+        let mut failed = false;
         for area in &state.delivery_areas {
-            // TODO: unwind panics
             let pricing_data = fetch_prices(
                 &state.sources,
                 &state.fee_config,
@@ -80,19 +82,37 @@ pub async fn scheduler(state: &AppState) {
             .await;
             info!("fetched prices for area {area}");
 
-            {
-                let mut writer = state.price_data.write().unwrap();
-                writer.insert(*area, pricing_data);
-                // Drops lock as soon as possible.
+            match pricing_data {
+                None => {
+                    failed = true;
+                    continue;
+                }
+
+                Some(pricing_data) => {
+                    let mut writer = state.price_data.write().unwrap();
+                    writer.insert(*area, pricing_data);
+                    // Drops lock as soon as possible.
+                }
             }
         }
 
-        let to_recheck = time_until_recheck(Time::now()).to_std();
-        info!(
-            "scheduling recheck to start in {} seconds",
-            to_recheck.as_secs()
-        );
-        tokio::time::sleep(to_recheck).await;
+        if failed {
+            retries += 1;
+            let to_retry = retry_strategy(retries).to_std();
+            warn!(
+                "retrying in {} seconds due to fetch failure",
+                to_retry.as_secs()
+            );
+            tokio::time::sleep(to_retry).await;
+        } else {
+            retries = 0;
+            let to_recheck = time_until_recheck(Time::now()).to_std();
+            info!(
+                "scheduling recheck to start in {} seconds",
+                to_recheck.as_secs()
+            );
+            tokio::time::sleep(to_recheck).await;
+        }
     }
 }
 
@@ -116,9 +136,23 @@ fn time_until_recheck(now: Time) -> core::time::Duration {
     lowest_delta.min(DURATION_HOUR * 3)
 }
 
+/// Describes the duration until next retry when failure to fetch. Inspired by exponential backoff.
+/// Values are chosen to not be very agressive, as targets are often open APIs which high traffic.
+/// We also have no SLA agreement with the providers. Maxes out at 5 minutes.
+fn retry_strategy(retry_count: u16) -> core::time::Duration {
+    DURATION_SEC
+        * match retry_count {
+            1 => 5,
+            2 => 60,
+            3 => 60 * 2,
+            4 => 60 * 3,
+            _ => 60 * 5,
+        }
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::core::time::DURATION_1SEC;
+    use crate::core::time::DURATION_SEC;
 
     use super::*;
     use googletest::prelude::*;
@@ -127,7 +161,7 @@ mod tests {
     fn test_time_until_recheck_publish() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(11, 02, 58)),
-            eq(DURATION_1SEC * 6422) //1h 47min
+            eq(DURATION_SEC * 6422) //1h 47min
         );
     }
 
@@ -135,7 +169,7 @@ mod tests {
     fn test_time_until_recheck_midnight() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(23, 49, 28)),
-            eq(DURATION_1SEC * 932) //~15.5min
+            eq(DURATION_SEC * 932) //~15.5min
         );
     }
 
@@ -143,7 +177,7 @@ mod tests {
     fn test_time_until_recheck_max_pre() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(01, 02, 58)),
-            eq(DURATION_1SEC * 10800) //3h
+            eq(DURATION_SEC * 10800) //3h
         );
     }
 
@@ -151,7 +185,17 @@ mod tests {
     fn test_time_until_recheck_max_post() {
         expect_that!(
             time_until_recheck(Time::date(2026, 02, 06).clock(13, 59, 01)),
-            eq(DURATION_1SEC * 10800) //3h
+            eq(DURATION_SEC * 10800) //3h
         );
+    }
+
+    #[gtest]
+    fn test_retry_strategy_maxes_out() {
+        expect_eq!(retry_strategy(100), retry_strategy(983))
+    }
+
+    #[gtest]
+    fn test_retry_strategy_reasonable() {
+        expect_that!(retry_strategy(6), gt(DURATION_SEC * 10));
     }
 }

@@ -74,7 +74,7 @@ pub async fn fetch_prices(
     fee_config: &FeeConfig,
     area: DeliveryArea,
     currency_exchange: &CurrencyExchange,
-) -> PricingData {
+) -> Option<PricingData> {
     let today_date = Time::now().start_of_day();
     let tomorrow_date = today_date.plus(DURATION_24HOUR);
     let mut entries = vec![];
@@ -84,6 +84,7 @@ pub async fn fetch_prices(
         for price_source in sources {
             info!("fetching prices using {}", price_source.name);
 
+            // TODO: unwind panics
             let day = match price_source
                 .source
                 .pricing_data_24h(*day, area, currency_exchange)
@@ -111,10 +112,14 @@ pub async fn fetch_prices(
         }
     }
 
-    PricingData {
+    if entries.is_empty() {
+        return None;
+    }
+
+    Some(PricingData {
         delivery_area: area,
         target_start: today_date,
         target_end: tomorrow_date,
         entries,
-    }
+    })
 }
