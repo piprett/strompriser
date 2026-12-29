@@ -11,48 +11,43 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use tracing::debug;
 
+const DEFAULT_BASE_URL: &str = "https://dataportal-api.nordpoolgroup.com/";
+
 #[derive(Debug)]
-pub struct NordPoolPriceSource {
-    base_url: String,
+pub struct NordPoolPriceSource<'a> {
+    base_url: &'a str,
 }
 
-impl NordPoolPriceSource {
-    /// Creates a new instance of the Nord Pool price source, with a custom base URL.
-    /// See [NordPoolPriceSource::default] to use the default base URL.
-    // Useful for integration testing.
-    pub fn new_with_base_url(base_url: &str) -> Self {
-        NordPoolPriceSource {
-            base_url: base_url.into(),
-        }
+impl<'a> NordPoolPriceSource<'a> {
+    pub fn new_with_base_url(base_url: &'a str) -> Self {
+        NordPoolPriceSource { base_url }
     }
 
     fn get_api_url(&self, area_code: DeliveryArea, date: Time) -> String {
-        let url = format!(
+        format!(
             "{}api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea={area_code}&date={}",
             self.base_url,
             date.format_date_iso()
-        );
-
-        url
+        )
     }
 }
 
-impl Default for NordPoolPriceSource {
+impl<'a> Default for NordPoolPriceSource<'a> {
     fn default() -> Self {
         NordPoolPriceSource {
-            base_url: "https://dataportal-api.nordpoolgroup.com/".to_string(),
+            base_url: DEFAULT_BASE_URL,
         }
     }
 }
 
 /// The interesting fields of the API response from the Nord Pool DayAhead API.
-/// The fields that aren't included:
-/// - updatedAt
-/// - market
-/// - blockPriceAggregates
-/// - exchangeRate
-/// - areaStates
-/// - areaAverages
+// The fields that aren't included:
+// - updatedAt
+// - market
+// - blockPriceAggregates
+// - exchangeRate
+// - areaStates
+// - areaAverages
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[allow(unused)]
@@ -75,7 +70,7 @@ struct NordPoolApiMultiAreaEntry {
 }
 
 #[async_trait::async_trait]
-impl PriceSource for NordPoolPriceSource {
+impl<'a> PriceSource for NordPoolPriceSource<'a> {
     async fn pricing_data_24h(
         &self,
         start_day: Time,
