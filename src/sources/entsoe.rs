@@ -108,10 +108,7 @@ impl PriceSource for EntsoePriceSource {
             target_end: start.plus(DURATION_24HOUR),
         };
 
-        let exchange_rate: f32 = exchange_rates
-            .get_or_fetch(ForeignCurrency::Euro)
-            .await
-            .ok_or(SourceFetchError::MissingExchangeRate)?;
+        let exchange_rate: f32 = exchange_rates.get_or_fetch(ForeignCurrency::Euro).await?;
 
         // ENTSO-E's API skips positions when the price is the same.
         let mut last_position = 0;

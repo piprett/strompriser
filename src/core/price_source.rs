@@ -5,13 +5,12 @@ use crate::{
         pricing_data::PricingData,
         time::{DURATION_24HOUR, Time, TimeError},
     },
-    integrations::currency_exchange::CurrencyExchange,
+    integrations::currency_exchange::{CurrencyExchange, ExchangeRateError},
 };
 use std::sync::Arc;
 use thiserror::Error;
 use tracing::{info, warn};
 
-/// Errors that may be produced by price sources when fetching prices.
 #[derive(Error, Debug)]
 pub enum SourceFetchError {
     #[error("generic HTTP request failure: {0}")]
@@ -23,7 +22,7 @@ pub enum SourceFetchError {
     #[error("unable to deserialize XML data from API: {0}")]
     XmlDeserializationError(#[from] quick_xml::DeError),
 
-    #[error("missing data for specified area code ({0})")]
+    #[error("missing data for specified area code: {0}")]
     MissingForArea(DeliveryArea),
 
     #[error("no data for requested time")]
@@ -35,10 +34,10 @@ pub enum SourceFetchError {
     #[error("not permitted by upstream API to make request")]
     Unauthorized,
 
-    #[error("unable to fetch required exchange rate")]
-    MissingExchangeRate,
+    #[error("unable to fetch required exchange rate: {0}")]
+    MissingExchangeRate(#[from] ExchangeRateError),
 
-    #[error("unable to parse the serialized time")]
+    #[error("unable to parse the serialized time: {0}")]
     UnparsableDatetime(#[from] TimeError),
 }
 
