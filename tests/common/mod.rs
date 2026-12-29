@@ -5,10 +5,8 @@ use std::{
 };
 use strompriser::{
     AppState, configure_router,
-    core::{
-        currency::CurrencyExchange, delivery_area::DeliveryArea, fees::FeeConfig,
-        price_source::PriceSourceContainer,
-    },
+    core::{delivery_area::DeliveryArea, fees::FeeConfig, price_source::PriceSourceContainer},
+    integrations::currency_exchange::CurrencyExchange,
 };
 
 pub fn testing_setup(sources: Option<Vec<Arc<PriceSourceContainer>>>) -> Router {

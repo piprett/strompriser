@@ -3,9 +3,10 @@ pub mod common;
 use googletest::prelude::*;
 use strompriser::{
     core::{
-        currency::CurrencyExchange, delivery_area::DeliveryArea,
-        http_client::DISABLE_HTTP_PROTECTIONS, price_source::PriceSource, time::Time,
+        delivery_area::DeliveryArea, http_client::DISABLE_HTTP_PROTECTIONS,
+        price_source::PriceSource, time::Time,
     },
+    integrations::currency_exchange::CurrencyExchange,
     sources::nordpool::NordPoolPriceSource,
 };
 use wiremock::{

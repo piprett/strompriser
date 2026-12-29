@@ -1,4 +1,3 @@
-use crate::core::currency::CurrencyExchange;
 use crate::core::delivery_area::DeliveryArea;
 use crate::core::http_client::HTTP_CLIENT;
 use crate::core::price_source::PriceSource;
@@ -6,6 +5,7 @@ use crate::core::price_source::SourceFetchError;
 use crate::core::pricing_data::{PriceEntry, PricingData};
 use crate::core::time::DURATION_24HOUR;
 use crate::core::time::Time;
+use crate::integrations::currency_exchange::CurrencyExchange;
 use reqwest::StatusCode;
 use serde::Deserialize;
 use std::collections::HashMap;

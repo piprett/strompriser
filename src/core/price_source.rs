@@ -1,9 +1,11 @@
-use crate::core::{
-    currency::CurrencyExchange,
-    delivery_area::DeliveryArea,
-    fees::FeeConfig,
-    pricing_data::PricingData,
-    time::{DURATION_24HOUR, Time, TimeError},
+use crate::{
+    core::{
+        delivery_area::DeliveryArea,
+        fees::FeeConfig,
+        pricing_data::PricingData,
+        time::{DURATION_24HOUR, Time, TimeError},
+    },
+    integrations::currency_exchange::CurrencyExchange,
 };
 use std::sync::Arc;
 use thiserror::Error;

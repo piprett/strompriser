@@ -5,10 +5,8 @@ use std::{
 };
 use strompriser::{
     AppState, cli, configure_router,
-    core::{
-        currency::CurrencyExchange, fees::FeeConfig, http_client::USER_AGENT,
-        price_source::PriceSourceContainer,
-    },
+    core::{fees::FeeConfig, http_client::USER_AGENT, price_source::PriceSourceContainer},
+    integrations::currency_exchange::CurrencyExchange,
     sources::{entsoe::EntsoePriceSource, nordpool::NordPoolPriceSource},
 };
 use tracing::info;

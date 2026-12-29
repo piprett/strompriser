@@ -5,17 +5,20 @@
 
 pub mod cli;
 pub mod core;
+pub mod integrations;
 pub mod routes;
 pub mod sources;
 pub mod utils;
 
-use crate::core::{
-    currency::CurrencyExchange,
-    delivery_area::DeliveryArea,
-    fees::FeeConfig,
-    price_source::{PriceSourceContainer, fetch_prices},
-    pricing_data::PricingData,
-    time::{DURATION_24HOUR, DURATION_HOUR, DURATION_SEC, Time},
+use crate::{
+    core::{
+        delivery_area::DeliveryArea,
+        fees::FeeConfig,
+        price_source::{PriceSourceContainer, fetch_prices},
+        pricing_data::PricingData,
+        time::{DURATION_24HOUR, DURATION_HOUR, DURATION_SEC, Time},
+    },
+    integrations::currency_exchange::CurrencyExchange,
 };
 use axum::{Router, routing::get};
 use std::{
