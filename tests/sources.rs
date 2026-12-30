@@ -28,7 +28,7 @@ async fn nordpool_fetcher() {
         .and(query_param("date", "2026-02-20"))
         .and(header_exists("User-Agent"))
         .respond_with(ResponseTemplate::new(200).set_body_raw(
-            include_str!("./common/nordpool-upstream-response.json"),
+            include_str!("./mock/nordpool-upstream-response.json"),
             "application/json",
         ))
         .expect(1)
@@ -36,11 +36,7 @@ async fn nordpool_fetcher() {
         .mount(&mock_server)
         .await;
 
-    let base_url = format!(
-        "{}/api/DayAheadPrices?currency=NOK&market=DayAhead&deliveryArea=NO2&date=2026-02-20",
-        mock_server.uri()
-    );
-
+    let base_url = format!("{}/", mock_server.uri());
     let source = NordPoolPriceSource::new_with_base_url(&base_url);
 
     let response = source
