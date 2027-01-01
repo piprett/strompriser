@@ -38,7 +38,7 @@ There are several taxes and fees in electricity costs. These are regularily upda
 
 | Configuration Option          | Environment variable           | Value type     |
 | ----------------------------- | ------------------------------ | -------------- |
-| VAT multiplier override       | `STROMPRISER_VAT_MULTIPLIER`   | Float, $ >1 $  |
+| VAT multiplier override       | `STROMPRISER_VAT_MULTIPLIER`   | Float, $`> 1`$ |
 | Consumption tax override      | `STROMPRISER_CONSUMPTION_TAX`  | Float, NOK/kWh |
 | Energy tax daytime override   | `STROMPRISER_ENERGY_TAX_DAY`   | Float, NOK/kWh |
 | Energy tax nighttime override | `STROMPRISER_ENERGY_TAX_NIGHT` | Float, NOK/kWh |
