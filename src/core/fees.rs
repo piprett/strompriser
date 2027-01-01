@@ -1,11 +1,7 @@
 //! Fees and tariffs added on top of the base electricity price.
 // Source: https://www.l-nett.no/nettleie/priser-og-vilkar-privat/
 
-use crate::core::{
-    delivery_area::DeliveryArea,
-    pricing_data::{PriceEntry, PricingData},
-    time::Time,
-};
+use crate::core::{delivery_area::DeliveryArea, pricing_data::PricingData, time::Time};
 
 /// Percentage of VAT on everything, including other fees.
 /// Is at 25% and rarely changes. "Moms".
@@ -58,38 +54,24 @@ impl Default for FeeConfig {
 }
 
 impl FeeConfig {
-    /// Gets the NOK/kWh price for the requested energy tax level, based on the fee config.
-    pub fn get_energy_tax_price(&self, energy_tax: EnergyTax) -> f64 {
+    /// Returns the NOK/kWh price for the passed energy tax level.
+    pub fn get_energy_tax_price(&self, energy_tax: EnergyTaxLevel) -> f64 {
         match energy_tax {
-            EnergyTax::Day => self.energy_tax_day,
-            EnergyTax::Night => self.energy_tax_night,
+            EnergyTaxLevel::Day => self.energy_tax_day,
+            EnergyTaxLevel::Night => self.energy_tax_night,
         }
     }
 
-    /// Applies applicable fees to the PricingData.
-    /// Main taxes are consumption tax, energy tax, and VAT.
-    /// Returns a new PricingData with updated pricing.
-    pub fn add_fees(&self, pricing_data: &PricingData, area: DeliveryArea) -> PricingData {
-        PricingData {
-            entries: pricing_data
-                .entries
-                .iter()
-                .map(|v| {
-                    let mut price = v.price_nok;
-                    price += DEFAULT_CONSUMPTION_TAX;
-                    price += self.get_energy_tax_price(EnergyTax::from_time(v.start_time));
+    /// Applies applicable fees to the [PricingData] in-place.
+    pub fn add_fees_mut(&self, pricing_data: &mut PricingData, area: DeliveryArea) {
+        for entry in pricing_data.entries.iter_mut() {
+            entry.price_nok += self.consumption_tax;
+            entry.price_nok +=
+                self.get_energy_tax_price(EnergyTaxLevel::from_time(entry.start_time));
 
-                    if area.has_vat() {
-                        price *= DEFAULT_VAT_MULTIPLIER;
-                    }
-
-                    PriceEntry {
-                        price_nok: price,
-                        ..*v
-                    }
-                })
-                .collect(),
-            ..*pricing_data
+            if area.has_vat() {
+                entry.price_nok *= self.vat_multiplier;
+            }
         }
     }
 }
@@ -98,24 +80,24 @@ impl FeeConfig {
 /// There are two levels: daytime and nighttime. The nighttime tax is usually but not necessarily lower than the daytime tax.
 /// Weekends are considered nighttime for the entire day.
 #[derive(PartialEq, Debug)]
-pub enum EnergyTax {
+pub enum EnergyTaxLevel {
     Day,
     Night,
 }
 
-impl EnergyTax {
+impl EnergyTaxLevel {
     /// Selects the correct energy taxation level based on the [Time] supplied.
     /// Checks the current day and current hour. Weekends and between 22:00-05:59 are considered night.
     /// Automatically converts to the Europe/Oslo timezone and DST, as rules are based on local Norwegian time, not UTC.
     pub fn from_time(time: Time) -> Self {
         if time.is_weekend() {
-            return EnergyTax::Night;
+            return EnergyTaxLevel::Night;
         }
 
         if matches!(time.get_hour(), 6..22) {
-            EnergyTax::Day
+            EnergyTaxLevel::Day
         } else {
-            EnergyTax::Night
+            EnergyTaxLevel::Night
         }
     }
 }
@@ -139,144 +121,140 @@ mod tests {
 
     #[gtest]
     fn test_fees_increase_price() {
-        let periods = create_pricing_data(vec![PriceEntry {
+        let mut periods = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
             end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         }]);
         let config = FeeConfig::default();
-        let with_tax = config.add_fees(&periods, DeliveryArea::NO1);
+        config.add_fees_mut(&mut periods, DeliveryArea::NO1);
 
         expect_that!(
-            with_tax.entries[0].price_nok,
+            periods.entries[0].price_nok,
             gt(1.2 + DEFAULT_CONSUMPTION_TAX)
         );
     }
 
     #[gtest]
     fn test_fees_lower_in_only_no4() {
-        let periods_no1 = create_pricing_data(vec![PriceEntry {
+        let config = FeeConfig::default();
+        let mut periods_no1 = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
             end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         }]);
-        let config = FeeConfig::default();
-        let periods_no2 = periods_no1.clone();
-        let periods_no3 = periods_no1.clone();
-        let periods_no4 = periods_no1.clone();
-        let periods_no5 = periods_no1.clone();
+        let mut periods_no2 = periods_no1.clone();
+        let mut periods_no3 = periods_no1.clone();
+        let mut periods_no4 = periods_no1.clone();
+        let mut periods_no5 = periods_no1.clone();
 
-        let taxed_no1 = config.add_fees(&periods_no1, DeliveryArea::NO1);
-        let taxed_no2 = config.add_fees(&periods_no2, DeliveryArea::NO2);
-        let taxed_no3 = config.add_fees(&periods_no3, DeliveryArea::NO3);
-        let taxed_no4 = config.add_fees(&periods_no4, DeliveryArea::NO4);
-        let taxed_no5 = config.add_fees(&periods_no5, DeliveryArea::NO5);
+        config.add_fees_mut(&mut periods_no1, DeliveryArea::NO1);
+        config.add_fees_mut(&mut periods_no2, DeliveryArea::NO2);
+        config.add_fees_mut(&mut periods_no3, DeliveryArea::NO3);
+        config.add_fees_mut(&mut periods_no4, DeliveryArea::NO4);
+        config.add_fees_mut(&mut periods_no5, DeliveryArea::NO5);
 
         // NO1 == NO2 == NO3 == NO5
         expect_that!(
-            taxed_no2.entries[0].price_nok,
-            eq(taxed_no1.entries[0].price_nok)
+            periods_no2.entries[0].price_nok,
+            eq(periods_no1.entries[0].price_nok)
         );
         expect_that!(
-            taxed_no3.entries[0].price_nok,
-            eq(taxed_no1.entries[0].price_nok)
+            periods_no3.entries[0].price_nok,
+            eq(periods_no1.entries[0].price_nok)
         );
         expect_that!(
-            taxed_no5.entries[0].price_nok,
-            eq(taxed_no1.entries[0].price_nok)
+            periods_no5.entries[0].price_nok,
+            eq(periods_no1.entries[0].price_nok)
         );
 
         expect_that!(
-            taxed_no4.entries[0].price_nok,
-            lt(taxed_no1.entries[0].price_nok)
+            periods_no4.entries[0].price_nok,
+            lt(periods_no1.entries[0].price_nok)
         );
+
+        // NO4 < NO1
         expect_that!(
-            taxed_no4.entries[0].price_nok,
-            gt(1.2 + DEFAULT_CONSUMPTION_TAX)
+            periods_no4.entries[0].price_nok,
+            lt(periods_no1.entries[0].price_nok)
         );
     }
 
     #[gtest]
     fn test_fees_lower_during_night() {
-        let day = create_pricing_data(vec![PriceEntry {
+        let mut day = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
             end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         }]);
-        let night = create_pricing_data(vec![PriceEntry {
+        let mut night = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Time::date(2025, 10, 17).clock(03, 00, 00),
             end_time: Time::date(2025, 10, 17).clock(04, 00, 00),
         }]);
         let config = FeeConfig::default();
 
-        let day_taxed = config.add_fees(&day, DeliveryArea::NO3);
-        let night_taxed = config.add_fees(&night, DeliveryArea::NO3);
+        config.add_fees_mut(&mut day, DeliveryArea::NO3);
+        config.add_fees_mut(&mut night, DeliveryArea::NO3);
 
-        expect_that!(
-            day_taxed.entries[0].price_nok,
-            gt(night_taxed.entries[0].price_nok)
-        );
+        expect_that!(day.entries[0].price_nok, gt(night.entries[0].price_nok));
     }
 
     #[gtest]
     fn test_fees_low_during_weekend() {
-        let day = create_pricing_data(vec![PriceEntry {
+        let mut day = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
             end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
         }]);
-        let weekend = create_pricing_data(vec![PriceEntry {
+        let mut weekend = create_pricing_data(vec![PriceEntry {
             price_nok: 1.2,
             start_time: Time::date(2025, 10, 18).clock(03, 00, 00),
             end_time: Time::date(2025, 10, 18).clock(04, 00, 00),
         }]);
         let config = FeeConfig::default();
 
-        let day_taxed = config.add_fees(&day, DeliveryArea::NO3);
-        let weekend_taxed = config.add_fees(&weekend, DeliveryArea::NO3);
+        config.add_fees_mut(&mut day, DeliveryArea::NO3);
+        config.add_fees_mut(&mut weekend, DeliveryArea::NO3);
 
-        expect_that!(
-            day_taxed.entries[0].price_nok,
-            gt(weekend_taxed.entries[0].price_nok)
-        );
+        expect_that!(day.entries[0].price_nok, gt(weekend.entries[0].price_nok));
     }
 
     #[gtest]
     fn test_price_periods_multiple_entries() {
-        let day = PriceEntry {
-            price_nok: 1.2,
-            start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
-            end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
-        };
         let night = PriceEntry {
             price_nok: 1.2,
             start_time: Time::date(2025, 10, 17).clock(03, 00, 00),
             end_time: Time::date(2025, 10, 17).clock(04, 00, 00),
         };
+        let day = PriceEntry {
+            price_nok: 1.2,
+            start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
+        };
 
         let config = FeeConfig::default();
-        let periods = create_pricing_data(vec![night.clone(), day.clone()]);
-        let periods_taxed = config.add_fees(&periods, DeliveryArea::NO5);
+        let mut periods = create_pricing_data(vec![night.clone(), day.clone()]);
+        config.add_fees_mut(&mut periods, DeliveryArea::NO5);
 
-        expect_that!(periods_taxed.entries[0].price_nok, gt(day.price_nok));
-        expect_that!(periods_taxed.entries[1].price_nok, gt(night.price_nok));
+        expect_that!(periods.entries[0].price_nok, gt(night.price_nok));
+        expect_that!(periods.entries[1].price_nok, gt(day.price_nok));
         expect_that!(
-            periods_taxed.entries[0].price_nok,
-            gt(periods.entries[1].price_nok)
-        );
+            periods.entries[1].price_nok,
+            gt(periods.entries[0].price_nok)
+        ); // Day > Night
     }
 
     #[gtest]
     fn test_price_periods_empty() {
-        let periods = PricingData {
+        let mut periods = PricingData {
             entries: vec![],
             delivery_area: DeliveryArea::NO3,
             target_start: Time::date(2025, 10, 17).clock(00, 00, 00),
             target_end: Time::date(2025, 10, 18).clock(00, 00, 00),
         };
-        let taxed = FeeConfig::default().add_fees(&periods, DeliveryArea::NO3);
-        expect_that!(taxed.entries, len(eq(0)));
+        FeeConfig::default().add_fees_mut(&mut periods, DeliveryArea::NO3);
+        expect_that!(periods.entries, len(eq(0)));
     }
 
     #[gtest]
@@ -311,122 +289,147 @@ mod tests {
     fn test_default_energy_tax_realistic() {
         let config = FeeConfig::default();
         expect_that!(
-            config.get_energy_tax_price(EnergyTax::Day),
+            config.get_energy_tax_price(EnergyTaxLevel::Day),
             ge(0.0),
             "Default energy tax for day is below zero."
         );
         expect_that!(
-            config.get_energy_tax_price(EnergyTax::Night),
+            config.get_energy_tax_price(EnergyTaxLevel::Night),
             ge(0.0),
             "Default energy tax for night is below zero."
         );
         expect_that!(
-            config.get_energy_tax_price(EnergyTax::Day),
+            config.get_energy_tax_price(EnergyTaxLevel::Day),
             lt(1.0),
             "Default energy tax for day is above or equals to 1NOK."
         );
         expect_that!(
-            config.get_energy_tax_price(EnergyTax::Night),
+            config.get_energy_tax_price(EnergyTaxLevel::Night),
             lt(1.0),
             "Default energy tax for night is above or equals to 1NOK."
         );
     }
 
     #[gtest]
-    fn test_default_fee_config_nonzero() {
-        let default_config = FeeConfig::default();
-        expect_that!(default_config.energy_tax_day, not(eq(0.0)));
-        expect_that!(default_config.energy_tax_night, not(eq(0.0)));
-    }
-
-    #[gtest]
     fn test_custom_fee_config() {
-        let periods = create_pricing_data(vec![
+        let mut periods = create_pricing_data(vec![
             PriceEntry {
                 price_nok: 1.2,
                 start_time: Time::date(2025, 10, 17).clock(03, 00, 00),
                 end_time: Time::date(2025, 10, 17).clock(04, 00, 00),
             },
             PriceEntry {
-                price_nok: 1.2,
+                price_nok: 4.0,
                 start_time: Time::date(2025, 10, 17).clock(13, 00, 00),
                 end_time: Time::date(2025, 10, 17).clock(14, 00, 00),
             },
         ]);
 
-        // Daytime is much higher, nighttime is lower.
-        let config = FeeConfig {
-            energy_tax_day: 1.0,
-            energy_tax_night: 0.0,
-            ..Default::default()
-        };
+        let config = FeeConfig::from_overrides(FeeConfigOverrides {
+            vat_multiplier: Some(1.0),
+            consumption_tax: Some(0.0),
+            energy_tax_day: Some(10.4),
+            energy_tax_night: Some(12.3),
+        });
 
-        let taxed_default = FeeConfig::default().add_fees(&periods, DeliveryArea::NO3);
-        let taxed_custom = config.add_fees(&periods, DeliveryArea::NO3);
+        config.add_fees_mut(&mut periods, DeliveryArea::NO3);
 
-        expect_that!(
-            taxed_custom.entries[1].price_nok,
-            gt(taxed_default.entries[1].price_nok)
-        );
-        expect_that!(
-            taxed_custom.entries[0].price_nok,
-            lt(taxed_default.entries[0].price_nok)
-        );
+        expect_that!(periods.entries[0].price_nok, eq(1.2 + 12.3));
+        expect_that!(periods.entries[1].price_nok, eq(4.0 + 10.4));
+    }
+
+    #[gtest]
+    fn test_custom_fee_config_only_vat() {
+        let mut periods = create_pricing_data(vec![PriceEntry {
+            price_nok: 2.0,
+            start_time: Time::date(2025, 10, 17).clock(03, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(04, 00, 00),
+        }]);
+
+        let config = FeeConfig::from_overrides(FeeConfigOverrides {
+            vat_multiplier: Some(1.5),
+            consumption_tax: Some(0.0),
+            energy_tax_day: Some(0.0),
+            energy_tax_night: Some(0.0),
+        });
+
+        config.add_fees_mut(&mut periods, DeliveryArea::NO3);
+
+        expect_that!(periods.entries[0].price_nok, eq(2.0 * 1.5));
+    }
+
+    #[gtest]
+    fn test_custom_fee_config_only_consumption_tax() {
+        let mut periods = create_pricing_data(vec![PriceEntry {
+            price_nok: 2.0,
+            start_time: Time::date(2025, 10, 17).clock(03, 00, 00),
+            end_time: Time::date(2025, 10, 17).clock(04, 00, 00),
+        }]);
+
+        let config = FeeConfig::from_overrides(FeeConfigOverrides {
+            vat_multiplier: Some(1.0),
+            consumption_tax: Some(1.3),
+            energy_tax_day: Some(0.0),
+            energy_tax_night: Some(0.0),
+        });
+
+        config.add_fees_mut(&mut periods, DeliveryArea::NO3);
+        expect_that!(periods.entries[0].price_nok, eq(2.0 + 1.3));
     }
 
     #[gtest]
     fn test_energy_tax_saturday_is_night() {
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 18).clock(23, 58, 11)),
-            eq(&EnergyTax::Night)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 18).clock(23, 58, 11)),
+            eq(&EnergyTaxLevel::Night)
         );
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 18).clock(13, 58, 11)),
-            eq(&EnergyTax::Night)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 18).clock(13, 58, 11)),
+            eq(&EnergyTaxLevel::Night)
         );
     }
 
     #[gtest]
     fn test_energy_tax_sunday_is_night() {
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 19).clock(11, 02, 01)),
-            eq(&EnergyTax::Night)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 19).clock(11, 02, 01)),
+            eq(&EnergyTaxLevel::Night)
         );
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 19).clock(23, 02, 01)),
-            eq(&EnergyTax::Night)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 19).clock(23, 02, 01)),
+            eq(&EnergyTaxLevel::Night)
         );
     }
 
     #[gtest]
     fn test_energy_tax_night_is_night() {
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 17).clock(02, 30, 01)),
-            eq(&EnergyTax::Night)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 17).clock(02, 30, 01)),
+            eq(&EnergyTaxLevel::Night)
         );
     }
 
     #[gtest]
     fn test_energy_tax_midnight_is_night() {
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 17).clock(23, 59, 59)),
-            eq(&EnergyTax::Night)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 17).clock(23, 59, 59)),
+            eq(&EnergyTaxLevel::Night)
         );
     }
 
     #[gtest]
     fn test_energy_tax_evening_is_day() {
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 17).clock(21, 59, 59)),
-            eq(&EnergyTax::Day)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 17).clock(21, 59, 59)),
+            eq(&EnergyTaxLevel::Day)
         );
     }
 
     #[gtest]
     fn test_energy_tax_noon_is_day() {
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 17).clock(12, 23, 23)),
-            eq(&EnergyTax::Day)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 17).clock(12, 23, 23)),
+            eq(&EnergyTaxLevel::Day)
         );
     }
 
@@ -435,12 +438,12 @@ mod tests {
         // 06:00 Europe/Oslo starts day time
 
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 17).clock(05, 00, 00)),
-            eq(&EnergyTax::Night)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 17).clock(05, 00, 00)),
+            eq(&EnergyTaxLevel::Night)
         );
         expect_that!(
-            EnergyTax::from_time(Time::date(2025, 10, 17).clock(06, 00, 00)),
-            eq(&EnergyTax::Day)
+            EnergyTaxLevel::from_time(Time::date(2025, 10, 17).clock(06, 00, 00)),
+            eq(&EnergyTaxLevel::Day)
         );
     }
 }

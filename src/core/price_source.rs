@@ -86,7 +86,7 @@ pub async fn fetch_prices(
             info!("fetching prices using {}", price_source.name);
 
             // TODO: unwind panics
-            let day = match price_source
+            let mut day = match price_source
                 .source
                 .pricing_data_24h(*day, area, currency_exchange)
                 .await
@@ -106,9 +106,8 @@ pub async fn fetch_prices(
                 continue;
             }
 
-            let day_taxed = fee_config.add_fees(&day, area);
-
-            entries.append(&mut day_taxed.entries.clone());
+            fee_config.add_fees_mut(&mut day, area);
+            entries.append(&mut day.entries.clone());
             break;
         }
     }
