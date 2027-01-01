@@ -1,3 +1,6 @@
+//! Fees and tariffs added on top of the base electricity price.
+// Source: https://www.l-nett.no/nettleie/priser-og-vilkar-privat/
+
 use crate::core::{
     delivery_area::DeliveryArea,
     pricing_data::{PriceEntry, PricingData},
@@ -5,20 +8,20 @@ use crate::core::{
 };
 
 /// Percentage of VAT on everything, including other fees.
-/// Is at 25% and rarely changes.
+/// Is at 25% and rarely changes. "Moms".
 const VAT_MULTIPLIER: f64 = 1.25;
 
 /// Static tax applied on all datapoints, in the format of NOK/kWh.
-/// Usually changes anually.
-const CONSUMPTION_TAX: f64 = 0.0713;
+/// Without VAT, and usually changes anually. "Forbruksavgift".
+const CONSUMPTION_TAX: f64 = 0.0732;
 
 /// Default energy tax during daytime in the format of NOK/kWh.
-/// Usually changes anually.
-pub const DEFAULT_ENERGY_TAX_DAY: f64 = 0.256;
+/// Without VAT, and usually changes anually. "Energiledd dag".
+pub const DEFAULT_ENERGY_TAX_DAY: f64 = 0.276;
 
 /// Default energy tax during nighttime in the format of NOK/kWh.
-/// Usually changes anually.
-pub const DEFAULT_ENERGY_TAX_NIGHT: f64 = 0.136;
+/// Without VAT, and usually changes anually. "Energiledd natt".
+pub const DEFAULT_ENERGY_TAX_NIGHT: f64 = 0.156;
 
 /// Holds the NOK/kWh price for the energy tax levels.
 // Necessary to allow custom overrides.
