@@ -1,6 +1,6 @@
 use crate::core::{
     delivery_area::DeliveryArea,
-    fees::{DEFAULT_ENERGY_TAX_DAY, DEFAULT_ENERGY_TAX_NIGHT},
+    fees::{FeeConfig, FeeConfigOverrides},
 };
 use clap::Parser;
 use std::{collections::HashSet, str::FromStr};
@@ -51,11 +51,19 @@ pub struct Cli {
     #[arg(short, long, env = "STROMPRISER_LOGGING_LEVEL")]
     pub logging: Option<LoggingLevel>,
 
-    /// Optional overwrite for energy tax during day in NOK/kWh.
+    /// Optional overwrite for VAT multiplier (default: 1.25, equivalent to 25% VAT).
+    #[arg(long, env = "STROMPRISER_VAT_MULTIPLIER")]
+    pub vat_multiplier: Option<f64>,
+
+    /// Optional overwrite for consumption tax in NOK/kWh (no VAT).
+    #[arg(long, env = "STROMPRISER_CONSUMPTION_TAX")]
+    pub consumption_tax: Option<f64>,
+
+    /// Optional overwrite for energy tax during day in NOK/kWh (no VAT).
     #[arg(long, env = "STROMPRISER_ENERGY_TAX_DAY")]
     pub energy_tax_day: Option<f64>,
 
-    /// Optional overwrite for energy tax during night in NOK/kWh.
+    /// Optional overwrite for energy tax during night in NOK/kWh (no VAT).
     #[arg(long, env = "STROMPRISER_ENERGY_TAX_NIGHT")]
     pub energy_tax_night: Option<f64>,
 
@@ -67,20 +75,25 @@ pub struct Cli {
 
 pub struct Settings {
     pub logging: LoggingLevel,
-    pub energy_tax_day: f64,
-    pub energy_tax_night: f64,
+    pub fee_config: FeeConfig,
     pub delivery_areas: HashSet<DeliveryArea>,
     pub entsoe_api_key: Option<String>,
 }
 
 pub fn get_settings() -> Result<Settings, CliError> {
     let cli = Cli::parse();
+    let fees = FeeConfig::from_overrides(FeeConfigOverrides {
+        vat_multiplier: cli.vat_multiplier,
+        consumption_tax: cli.consumption_tax,
+        energy_tax_day: cli.energy_tax_day,
+        energy_tax_night: cli.energy_tax_night,
+    });
+
     let settings = Settings {
         logging: cli.logging.unwrap_or(LoggingLevel::Info),
-        energy_tax_day: cli.energy_tax_day.unwrap_or(DEFAULT_ENERGY_TAX_DAY),
-        energy_tax_night: cli.energy_tax_night.unwrap_or(DEFAULT_ENERGY_TAX_NIGHT),
         delivery_areas: parse_delivery_areas(cli.delivery_areas)?,
         entsoe_api_key: cli.entsoe_api_key,
+        fee_config: fees,
     };
 
     Ok(settings)

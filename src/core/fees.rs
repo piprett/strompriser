@@ -9,33 +9,51 @@ use crate::core::{
 
 /// Percentage of VAT on everything, including other fees.
 /// Is at 25% and rarely changes. "Moms".
-const VAT_MULTIPLIER: f64 = 1.25;
+const DEFAULT_VAT_MULTIPLIER: f64 = 1.25;
 
 /// Static tax applied on all datapoints, in the format of NOK/kWh.
 /// Without VAT, and usually changes anually. "Forbruksavgift".
-const CONSUMPTION_TAX: f64 = 0.0732;
+const DEFAULT_CONSUMPTION_TAX: f64 = 0.0732;
 
 /// Default energy tax during daytime in the format of NOK/kWh.
 /// Without VAT, and usually changes anually. "Energiledd dag".
-pub const DEFAULT_ENERGY_TAX_DAY: f64 = 0.276;
+const DEFAULT_ENERGY_TAX_DAY: f64 = 0.276;
 
 /// Default energy tax during nighttime in the format of NOK/kWh.
 /// Without VAT, and usually changes anually. "Energiledd natt".
-pub const DEFAULT_ENERGY_TAX_NIGHT: f64 = 0.156;
+const DEFAULT_ENERGY_TAX_NIGHT: f64 = 0.156;
 
-/// Holds the NOK/kWh price for the energy tax levels.
-// Necessary to allow custom overrides.
 pub struct FeeConfig {
+    pub vat_multiplier: f64,
+    pub consumption_tax: f64,
     pub energy_tax_day: f64,
     pub energy_tax_night: f64,
 }
 
+#[derive(Default)]
+pub struct FeeConfigOverrides {
+    pub vat_multiplier: Option<f64>,
+    pub consumption_tax: Option<f64>,
+    pub energy_tax_day: Option<f64>,
+    pub energy_tax_night: Option<f64>,
+}
+
+impl FeeConfig {
+    pub fn from_overrides(overrides: FeeConfigOverrides) -> FeeConfig {
+        FeeConfig {
+            vat_multiplier: overrides.vat_multiplier.unwrap_or(DEFAULT_VAT_MULTIPLIER),
+            consumption_tax: overrides.consumption_tax.unwrap_or(DEFAULT_CONSUMPTION_TAX),
+            energy_tax_day: overrides.energy_tax_day.unwrap_or(DEFAULT_ENERGY_TAX_DAY),
+            energy_tax_night: overrides
+                .energy_tax_night
+                .unwrap_or(DEFAULT_ENERGY_TAX_NIGHT),
+        }
+    }
+}
+
 impl Default for FeeConfig {
     fn default() -> Self {
-        Self {
-            energy_tax_day: DEFAULT_ENERGY_TAX_DAY,
-            energy_tax_night: DEFAULT_ENERGY_TAX_NIGHT,
-        }
+        FeeConfig::from_overrides(FeeConfigOverrides::default())
     }
 }
 
@@ -58,11 +76,11 @@ impl FeeConfig {
                 .iter()
                 .map(|v| {
                     let mut price = v.price_nok;
-                    price += CONSUMPTION_TAX;
+                    price += DEFAULT_CONSUMPTION_TAX;
                     price += self.get_energy_tax_price(EnergyTax::from_time(v.start_time));
 
                     if area.has_vat() {
-                        price *= VAT_MULTIPLIER;
+                        price *= DEFAULT_VAT_MULTIPLIER;
                     }
 
                     PriceEntry {
@@ -129,7 +147,10 @@ mod tests {
         let config = FeeConfig::default();
         let with_tax = config.add_fees(&periods, DeliveryArea::NO1);
 
-        expect_that!(with_tax.entries[0].price_nok, gt(1.2 + CONSUMPTION_TAX));
+        expect_that!(
+            with_tax.entries[0].price_nok,
+            gt(1.2 + DEFAULT_CONSUMPTION_TAX)
+        );
     }
 
     #[gtest]
@@ -169,7 +190,10 @@ mod tests {
             taxed_no4.entries[0].price_nok,
             lt(taxed_no1.entries[0].price_nok)
         );
-        expect_that!(taxed_no4.entries[0].price_nok, gt(1.2 + CONSUMPTION_TAX));
+        expect_that!(
+            taxed_no4.entries[0].price_nok,
+            gt(1.2 + DEFAULT_CONSUMPTION_TAX)
+        );
     }
 
     #[gtest]
@@ -258,12 +282,12 @@ mod tests {
     #[gtest]
     fn test_default_consumption_tax_realistic() {
         expect_that!(
-            CONSUMPTION_TAX,
+            DEFAULT_CONSUMPTION_TAX,
             ge(0.0),
             "Consumption tax constant is zero or negative."
         );
         expect_that!(
-            CONSUMPTION_TAX,
+            DEFAULT_CONSUMPTION_TAX,
             lt(1.0),
             "Consumption tax constant is above 1NOK per kWh. Forgot to convert from cents?"
         );
@@ -272,12 +296,12 @@ mod tests {
     #[gtest]
     fn test_default_vat_realistic() {
         expect_that!(
-            VAT_MULTIPLIER,
+            DEFAULT_VAT_MULTIPLIER,
             gt(1.0),
             "Default VAT multiplier is below 1, meaning negative tax."
         );
         expect_that!(
-            VAT_MULTIPLIER,
+            DEFAULT_VAT_MULTIPLIER,
             lt(2.0),
             "Default VAT multiplier is above 2, meaning over 100% tax."
         );
@@ -334,6 +358,7 @@ mod tests {
         let config = FeeConfig {
             energy_tax_day: 1.0,
             energy_tax_night: 0.0,
+            ..Default::default()
         };
 
         let taxed_default = FeeConfig::default().add_fees(&periods, DeliveryArea::NO3);

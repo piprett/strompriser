@@ -5,7 +5,7 @@ use std::{
 };
 use strompriser::{
     AppState, cli, configure_router,
-    core::{fees::FeeConfig, http_client::USER_AGENT, price_source::PriceSourceContainer},
+    core::{http_client::USER_AGENT, price_source::PriceSourceContainer},
     integrations::currency_exchange::CurrencyExchange,
     sources::{entsoe::EntsoePriceSource, nordpool::NordPoolPriceSource},
 };
@@ -42,18 +42,26 @@ async fn main() {
         println!("  → {}", price_source.name);
     }
     println!("\nFees and taxes:");
-    println!("  → Energy tax day:\t{}\tNOK/kWh", settings.energy_tax_day);
+    println!(
+        "  → VAT:\t\t{}\t%",
+        (settings.fee_config.vat_multiplier - 1.0) * 100.0
+    );
+    println!(
+        "  → Consumption tax:\t{}\tNOK/kWh",
+        settings.fee_config.consumption_tax
+    );
+    println!(
+        "  → Energy tax day:\t{}\tNOK/kWh",
+        settings.fee_config.energy_tax_day
+    );
     println!(
         "  → Energy tax night:\t{}\tNOK/kWh\n",
-        settings.energy_tax_night
+        settings.fee_config.energy_tax_night
     );
 
     let state = AppState {
         sources: price_sources,
-        fee_config: Arc::new(FeeConfig {
-            energy_tax_day: settings.energy_tax_day,
-            energy_tax_night: settings.energy_tax_night,
-        }),
+        fee_config: Arc::new(settings.fee_config),
         price_data: Arc::new(RwLock::new(HashMap::new())),
         delivery_areas: settings.delivery_areas,
         exchange_rates: CurrencyExchange::default(),
