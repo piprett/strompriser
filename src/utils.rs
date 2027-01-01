@@ -3,7 +3,7 @@ pub fn round_to_decimals(float: f64, decimals: i32) -> f64 {
     (float * power).round() / power
 }
 
-pub fn average_f64_vec(input: Vec<f64>) -> f64 {
+pub fn average_f64_vec(input: &[f64]) -> f64 {
     input.iter().sum::<f64>() / input.len() as f64
 }
 
@@ -74,27 +74,27 @@ mod tests {
 
     #[gtest]
     fn test_average_f64_vec_whole() {
-        expect_that!(average_f64_vec(vec![10.0, 20.0]), eq(15.0));
-        expect_that!(average_f64_vec(vec![-100.0, 20.0]), eq(-40.0));
-        expect_that!(average_f64_vec(vec![1.0, 2.0, 3.0, 4.0, 5.0]), eq(3.0));
+        expect_that!(average_f64_vec(&vec![10.0, 20.0]), eq(15.0));
+        expect_that!(average_f64_vec(&vec![-100.0, 20.0]), eq(-40.0));
+        expect_that!(average_f64_vec(&vec![1.0, 2.0, 3.0, 4.0, 5.0]), eq(3.0));
     }
 
     #[gtest]
     fn test_average_f64_vec_decimal() {
-        expect_that!(average_f64_vec(vec![10.2, 10.25]), eq(10.225));
-        expect_that!(average_f64_vec(vec![-100.5, 20.5]), eq(-40.0));
+        expect_that!(average_f64_vec(&vec![10.2, 10.25]), eq(10.225));
+        expect_that!(average_f64_vec(&vec![-100.5, 20.5]), eq(-40.0));
         // near matcher due to very marginal rust division error
         expect_that!(
-            average_f64_vec(vec![-100.5, 20.5, -2.2]),
+            average_f64_vec(&vec![-100.5, 20.5, -2.2]),
             near(-27.4, 0.00000000001)
         );
     }
 
     #[gtest]
     fn test_average_f64_vec_single_entry() {
-        expect_that!(average_f64_vec(vec![10.0]), eq(10.0));
-        expect_that!(average_f64_vec(vec![100.23]), eq(100.23));
-        expect_that!(average_f64_vec(vec![-10.95]), eq(-10.95));
-        expect_that!(average_f64_vec(vec![-999.55]), eq(-999.55));
+        expect_that!(average_f64_vec(&vec![10.0]), eq(10.0));
+        expect_that!(average_f64_vec(&vec![100.23]), eq(100.23));
+        expect_that!(average_f64_vec(&vec![-10.95]), eq(-10.95));
+        expect_that!(average_f64_vec(&vec![-999.55]), eq(-999.55));
     }
 }

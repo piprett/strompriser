@@ -107,7 +107,7 @@ pub async fn fetch_prices(
             }
 
             fee_config.add_fees_mut(&mut day, area);
-            entries.append(&mut day.entries.clone());
+            entries.append(&mut day.entries);
             break;
         }
     }

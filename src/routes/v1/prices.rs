@@ -33,15 +33,9 @@ pub async fn get_prices_for_area(
 
     // TODO: Check expiry? Return custom error if expired
 
-    let price_data = state
-        .price_data
-        .read()
-        .unwrap()
-        .get(&area)
-        .ok_or(ApiError::NoPriceData)?
-        .clone();
-
-    let by_hour = price_data.to_price_by_hour().unwrap();
+    let price_data = state.price_data.read().unwrap();
+    let latest = price_data.get(&area).ok_or(ApiError::NoPriceData)?;
+    let by_hour = latest.to_price_by_hour().unwrap();
 
     if by_hour.len() != 48 {
         warn!(
@@ -51,8 +45,8 @@ pub async fn get_prices_for_area(
     }
 
     Ok(Json(PriceOutput {
-        day1: price_data.target_start.format_date_iso(),
-        day2: price_data.target_end.format_date_iso(),
+        day1: latest.target_start.format_date_iso(),
+        day2: latest.target_end.format_date_iso(),
         prices: by_hour,
     }))
 }

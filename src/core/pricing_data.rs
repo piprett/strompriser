@@ -98,7 +98,7 @@ impl PricingData {
                 return Err(SourceFetchError::MissingForArea(self.delivery_area));
             }
 
-            let average = utils::round_to_decimals(utils::average_f64_vec(grouped.clone()), 2);
+            let average = utils::round_to_decimals(utils::average_f64_vec(grouped), 2);
             debug!("average price for hour {} is {}kr", index, average,);
             hours.push(average);
         }
